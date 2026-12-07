@@ -18,6 +18,15 @@ module PromptSanitizer
   #   engine.generate(:email, "john@acme.com")   # => "xavier@mailnull.net"
   #   engine.generate(:person, "Alice Smith")    # => "Carlos Rivera"
   class SyntheticEngine
+    # Secrets and credentials always get a numbered placeholder: a fake
+    # look-alike secret is no more useful to a model, can trip downstream
+    # secret scanners, and a fixed fake value would collide in the vault when
+    # one prompt contains two different secrets.
+    PLACEHOLDER_ONLY_TYPES = %i[
+      api_key secret_key password jwt jwt_token bearer_token oauth_token
+      aws_access_key aws_secret_key private_key db_connection database_url
+    ].freeze
+
     CHARS_ALPHA_NUM = ("a".."z").to_a + ("A".."Z").to_a + ("0".."9").to_a
 
     begin
@@ -46,7 +55,7 @@ module PromptSanitizer
     #   scopes placeholder numbering to that vault instead of this engine instance.
     # @return [String]
     def generate(entity_type, _original = "", counters: nil)
-      if HAS_FAKER
+      if HAS_FAKER && !PLACEHOLDER_ONLY_TYPES.include?(entity_type)
         faker_value(entity_type, counters)
       else
         placeholder(entity_type, counters)
@@ -113,20 +122,6 @@ module PromptSanitizer
         Faker::Company.name
       when :location
         Faker::Address.city
-      when :api_key
-        "sk-" + Array.new(48) { CHARS_ALPHA_NUM.sample }.join
-      when :jwt, :jwt_token
-        "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJSRURBQ1RFRCJ9.REDACTED_SIGNATURE"
-      when :bearer_token, :oauth_token
-        "REDACTED_" + Array.new(16) { (("A".."Z").to_a + ("0".."9").to_a).sample }.join
-      when :aws_access_key
-        "AKIA" + Array.new(16) { (("A".."Z").to_a + ("0".."9").to_a).sample }.join
-      when :aws_secret_key
-        Array.new(40) { (("a".."z").to_a + ("A".."Z").to_a + ("0".."9").to_a + ["+", "/"]).sample }.join
-      when :private_key
-        "-----BEGIN PRIVATE KEY-----\nREDACTED\n-----END PRIVATE KEY-----"
-      when :db_connection, :database_url
-        "postgresql://user:password@localhost:5432/#{Faker::Lorem.word}"
       when :secret_key, :password
         placeholder(entity_type, counters)
       else

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Callable
 
 from ..entities import EntityType
 from ..result import DetectedEntity
@@ -57,6 +58,7 @@ class _Pattern:
     regex: re.Pattern[str]
     confidence: float
     validator: object = None  # optional callable(match_str) -> bool
+    label: str | None = None  # custom entity label (e.g. "EMPLOYEE_ID")
 
 
 # fmt: off
@@ -293,10 +295,12 @@ class RegexEngine:
         pattern: str,
         confidence: float = 0.80,
         flags: int = re.IGNORECASE,
+        validator: Callable[[str], bool] | None = None,
+        label: str | None = None,
     ) -> None:
-        """Register a custom regex pattern."""
+        """Register a custom regex pattern, optionally under a custom *label*."""
         self._patterns.append(
-            _Pattern(entity_type, re.compile(pattern, flags), confidence)
+            _Pattern(entity_type, re.compile(pattern, flags), confidence, validator, label)
         )
 
     def detect(self, text: str) -> list[DetectedEntity]:
@@ -324,6 +328,7 @@ class RegexEngine:
                         end=m.end(),
                         confidence=pat.confidence,
                         layer="regex",
+                        label=pat.label,
                     )
                 )
 

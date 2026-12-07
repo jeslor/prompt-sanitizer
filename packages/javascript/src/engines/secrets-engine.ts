@@ -77,10 +77,11 @@ const SECRET_PATTERNS: SecretPattern[] = [
     regex: /\bhf_[A-Za-z0-9]{30,}/g,
     confidence: 0.98,
   },
-  // PEM private key
+  // PEM private key — whole block when the END marker is present; otherwise
+  // the header plus the base64 body lines that follow it (truncated pastes).
   {
     entityType: EntityType.PRIVATE_KEY,
-    regex: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g,
+    regex: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]{0,20000}?-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----|(?:\r?\n[A-Za-z0-9+\/=]{16,})*)/g,
     confidence: 1.0,
   },
   // Database connection strings

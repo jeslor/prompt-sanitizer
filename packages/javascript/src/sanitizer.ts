@@ -26,6 +26,13 @@ export interface AddEntityOptions {
   validator?: (match: string) => boolean;
 }
 
+/** `"employee id"` → `"EMPLOYEE_ID"` (safe inside `[LABEL_1]` tokens). */
+function normaliseLabel(name: string): string {
+  const label = name.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  if (!label) throw new Error(`Invalid custom entity name: ${JSON.stringify(name)}`);
+  return label;
+}
+
 export interface SanitizerOptions {
   mode?: Mode;
   locale?: string;
@@ -144,12 +151,14 @@ export class Sanitizer {
     options: AddEntityOptions = {},
   ): void {
     const { confidence = 0.85, validator } = options;
-    // Use CUSTOM entity type; the pattern is stored against it
+    // Matches are reported as CUSTOM with `label` set to the normalised name,
+    // and replaced with `[NAME_1]`-style placeholders.
     this._regexEngine.addPattern(
       EntityType.CUSTOM,
       pattern,
       confidence,
       validator,
+      normaliseLabel(name),
     );
   }
 
@@ -287,10 +296,24 @@ export class Sanitizer {
         replacement = await vault.withLock(async () => {
           const existing = vault.getReplacement(entity.value);
           if (existing) return existing;
-          const generated = await this._syntheticEngine.generate(
+          let generated = await this._syntheticEngine.generate(
             entity.entityType,
             vault,
+            entity.label,
           );
+          const claimedBy = vault.getOriginal(generated);
+          if (
+            generated === entity.value ||
+            (claimedBy !== undefined && claimedBy !== entity.value)
+          ) {
+            // Fake value already taken (or equal to the original) — fall back
+            // to a numbered placeholder, unique per vault, instead of throwing.
+            generated = this._syntheticEngine.placeholder(
+              entity.entityType,
+              vault,
+              entity.label,
+            );
+          }
           return vault.add(entity.value, generated);
         });
       }
@@ -305,7 +328,7 @@ export class Sanitizer {
         const replacement = tokens[entity.value] ?? "";
         const event: import("./audit.js").AuditEvent = {
           timestamp: _nowIso(),
-          entityType: entity.entityType,
+          entityType: entity.label ?? entity.entityType,
           confidence: entity.confidence,
           layer: entity.layer,
           redactionMethod: replacement.startsWith("[")

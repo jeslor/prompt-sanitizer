@@ -322,4 +322,20 @@ RSpec.describe PromptSanitizer::Session do
       expect(session.size).to be >= 1
     end
   end
+
+  # ── Repeated secrets must not collide in the vault ───────────────────────────
+
+  describe "two different secrets of the same type" do
+    %i[fast full].each do |mode|
+      it "get distinct replacements in #{mode} mode and round-trip" do
+        s = PromptSanitizer::Sanitizer.new(mode: mode)
+        text = "keys AKIAABCDEFGHIJKLMNOP and AKIAQRSTUVWXYZ123456"
+        s.session do |sess|
+          clean = sess.anonymize(text)
+          expect(clean).not_to include("AKIA")
+          expect(sess.deanonymize(clean)).to eq(text)
+        end
+      end
+    end
+  end
 end

@@ -146,10 +146,12 @@ module PromptSanitizer
           label:       "HuggingFace token"
         ),
 
-        # ── PEM private key header ─────────────────────────────────────────────
+        # ── PEM private key ────────────────────────────────────────────────────
+        # Whole block when the END marker is present; otherwise the header plus
+        # the base64 body lines that follow it (keys pasted truncated).
         Pattern.new(
           entity_type: EntityType::PRIVATE_KEY,
-          regex:       /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY-----/,
+          regex:       /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]{0,20000}?-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----|(?:\r?\n[A-Za-z0-9+\/=]{16,})*)/,
           confidence:  0.99,
           label:       "PEM private key"
         ),

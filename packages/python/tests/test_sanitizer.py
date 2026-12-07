@@ -212,3 +212,60 @@ class TestStream:
             output += chunk
 
         assert "original@example.com" in output
+
+
+# ── Custom entities keep their name ───────────────────────────────────────────
+
+class TestCustomEntityLabels:
+    def test_label_used_in_placeholder_and_entity(self, s):
+        s.add_entity("EMPLOYEE_ID", r"EMP-\d{6}")
+        result = s.sanitize("Ticket for EMP-123456")
+        assert result.text == "Ticket for [EMPLOYEE_ID_1]"
+        (entity,) = result.entities
+        assert entity.label == "EMPLOYEE_ID"
+        assert entity.name == "EMPLOYEE_ID"
+
+    def test_two_custom_entities_stay_distinct(self, s):
+        s.add_entity("employee id", r"EMP-\d{6}")
+        s.add_entity("claim-number", r"CLM-\d{4}")
+        result = s.sanitize("EMP-111111 filed CLM-2024")
+        assert result.text == "[EMPLOYEE_ID_1] filed [CLAIM_NUMBER_1]"
+
+    def test_validator_rejects_match(self, s):
+        s.add_entity("EVEN_ID", r"ID-\d+", validator=lambda m: int(m[3:]) % 2 == 0)
+        result = s.sanitize("ID-3 and ID-4")
+        assert result.text == "ID-3 and [EVEN_ID_1]"
+
+    def test_round_trip_through_session(self, s):
+        s.add_entity("EMPLOYEE_ID", r"EMP-\d{6}")
+        sess = s.session()
+        clean = sess.anonymize("Promote EMP-123456")
+        assert sess.deanonymize(clean) == "Promote EMP-123456"
+
+    def test_empty_pattern_rejected(self, s):
+        with pytest.raises(ValueError):
+            s.add_entity("X", "")
+
+
+# ── Repeated secrets must not collide in the vault ────────────────────────────
+
+class TestSecretReplacementCollisions:
+    @pytest.mark.parametrize("mode", [Mode.FAST, Mode.FULL])
+    def test_two_aws_keys_in_one_prompt(self, mode):
+        s = Sanitizer(mode=mode)
+        text = "keys AKIAABCDEFGHIJKLMNOP and AKIAQRSTUVWXYZ123456"
+        result = s.sanitize(text)
+        assert len(set(result.tokens.values())) == 2
+        assert "AKIA" not in result.text
+
+    def test_two_private_keys_round_trip(self, s):
+        k1 = "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----"
+        k2 = "-----BEGIN PRIVATE KEY-----\nBBBB\n-----END PRIVATE KEY-----"
+        sess = s.session()
+        clean = sess.anonymize(f"first {k1} second {k2}")
+        assert "AAAA" not in clean and "BBBB" not in clean
+        assert sess.deanonymize(clean) == f"first {k1} second {k2}"
+
+    def test_secrets_never_get_fake_lookalikes(self, s):
+        result = s.sanitize("token sk-proj-abcdefghijklmnopqrstuvwxyz123456")
+        assert result.text.startswith("token [API_KEY_")

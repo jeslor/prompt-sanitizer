@@ -140,3 +140,55 @@ describe("Sanitizer - Multiple PII in one text", () => {
     expect(r.text).not.toContain("4111 1111 1111 1111");
   });
 });
+
+describe("Sanitizer - custom entity labels", () => {
+  it("uses the custom name in placeholder and entity", async () => {
+    const s = new Sanitizer();
+    s.addEntity("employee id", /EMP-\d{6}/g);
+    const r = await s.sanitize("Ticket for EMP-123456");
+    expect(r.text).toBe("Ticket for [EMPLOYEE_ID_1]");
+    expect(r.entities[0]!.label).toBe("EMPLOYEE_ID");
+    expect(r.entities[0]!.entityType).toBe(EntityType.CUSTOM);
+  });
+
+  it("keeps two custom entities distinct and round-trips", async () => {
+    const s = new Sanitizer();
+    s.addEntity("EMPLOYEE_ID", /EMP-\d{6}/g);
+    s.addEntity("claim-number", /CLM-\d{4}/g);
+    const sess = s.session();
+    const clean = await sess.anonymize("EMP-111111 filed CLM-2024");
+    expect(clean).toBe("[EMPLOYEE_ID_1] filed [CLAIM_NUMBER_1]");
+    expect(sess.deanonymize(clean)).toBe("EMP-111111 filed CLM-2024");
+  });
+});
+
+describe("Sanitizer - PEM private keys", () => {
+  const body =
+    "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7\nVJTUt9Us8cKjMzEfYyjiWA4R4/M2bS1GB4t7NXp98C3SC6dV";
+
+  it("covers a truncated key body, not just the header", async () => {
+    const s = new Sanitizer();
+    const r = await s.sanitize(`-----BEGIN PRIVATE KEY-----\n${body}\nthanks`);
+    expect(r.text).not.toContain("MIIEvQ");
+    expect(r.text).not.toContain("VJTUt9");
+    expect(r.text).toContain("thanks");
+  });
+
+  it("covers DSA/encrypted/PGP key blocks", async () => {
+    const s = new Sanitizer();
+    const pem = `-----BEGIN PGP PRIVATE KEY BLOCK-----\n\n${body}\n-----END PGP PRIVATE KEY BLOCK-----`;
+    const r = await s.sanitize(`key ${pem} end`);
+    expect(r.text).not.toContain("MIIEvQ");
+    expect(r.text.endsWith(" end")).toBe(true);
+  });
+
+  it("two different keys in one prompt round-trip", async () => {
+    const s = new Sanitizer();
+    const k1 = `-----BEGIN RSA PRIVATE KEY-----\n${body}\n-----END RSA PRIVATE KEY-----`;
+    const k2 = `-----BEGIN EC PRIVATE KEY-----\n${body}AB\n-----END EC PRIVATE KEY-----`;
+    const sess = s.session();
+    const clean = await sess.anonymize(`a ${k1} b ${k2}`);
+    expect(clean).not.toContain("MIIEvQ");
+    expect(sess.deanonymize(clean)).toBe(`a ${k1} b ${k2}`);
+  });
+});

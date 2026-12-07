@@ -55,6 +55,26 @@ RSpec.describe PromptSanitizer::Engines::SecretsEngine do
       entities = engine.detect("-----BEGIN RSA PRIVATE KEY-----")
       expect(entities.map(&:entity_type)).to include(:private_key)
     end
+
+    let(:body) do
+      "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7\nVJTUt9Us8cKjMzEfYyjiWA4R4/M2bS1GB4t7NXp98C3SC6dV"
+    end
+
+    it "covers the whole PEM block, not just the header" do
+      pem = "-----BEGIN RSA PRIVATE KEY-----\n#{body}\n-----END RSA PRIVATE KEY-----"
+      entities = engine.detect("key: #{pem} done")
+      expect(entities.map(&:original)).to eq([pem])
+    end
+
+    it "covers the body of a truncated key" do
+      entities = engine.detect("-----BEGIN PRIVATE KEY-----\n#{body}\nthanks")
+      expect(entities.map(&:original)).to eq(["-----BEGIN PRIVATE KEY-----\n#{body}"])
+    end
+
+    it "covers PGP private key blocks" do
+      pem = "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\n#{body}\n-----END PGP PRIVATE KEY BLOCK-----"
+      expect(engine.detect(pem).map(&:original)).to eq([pem])
+    end
   end
 
   describe "database connection string detection" do

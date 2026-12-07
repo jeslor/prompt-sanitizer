@@ -116,26 +116,10 @@ RSpec.describe PromptSanitizer::SyntheticEngine do
         expect(result).to match(/\A0x[0-9a-f]{40}\z/)
       end
 
-      it "returns the static JWT placeholder" do
-        result = engine.generate(:jwt)
-        expect(result).to include("REDACTED_SIGNATURE")
-      end
-
-      it "generates a fake API key starting with sk-" do
-        result = engine.generate(:api_key)
-        expect(result).to start_with("sk-")
-        expect(result.length).to be > 10
-      end
-
-      it "returns a fake AWS access key (AKIA prefix, 20 chars)" do
-        result = engine.generate(:aws_access_key)
-        expect(result).to match(/\AAKIA[A-Z0-9]{16}\z/)
-        expect(result).not_to eq("AKIAIOSFODNN7EXAMPLE")
-      end
-
-      it "returns a PEM-style private key placeholder" do
-        result = engine.generate(:private_key)
-        expect(result).to include("BEGIN PRIVATE KEY")
+      %i[jwt api_key aws_access_key aws_secret_key private_key db_connection].each do |type|
+        it "returns a numbered placeholder (never a fake look-alike) for #{type}" do
+          expect(engine.generate(type)).to match(/\A\[#{type.to_s.upcase}_\d+\]\z/)
+        end
       end
 
       it "falls back to placeholder for unknown entity types" do

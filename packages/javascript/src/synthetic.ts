@@ -36,21 +36,28 @@ export interface CounterSource {
 export class SyntheticEngine {
   // Fallback counters, used only when no CounterSource (vault) is passed to
   // generate() — kept for direct/standalone callers of SyntheticEngine.
-  private readonly _counters = new Map<EntityType, number>();
+  private readonly _counters = new Map<string, number>();
 
-  private _next(type: EntityType, counters?: CounterSource): number {
-    if (counters) return counters.nextCount(type);
-    const n = (this._counters.get(type) ?? 0) + 1;
-    this._counters.set(type, n);
+  private _next(key: string, counters?: CounterSource): number {
+    if (counters) return counters.nextCount(key);
+    const n = (this._counters.get(key) ?? 0) + 1;
+    this._counters.set(key, n);
     return n;
   }
 
-  private _placeholder(type: EntityType, counters?: CounterSource): string {
-    return `[${type}_${this._next(type, counters)}]`;
+  private _placeholder(type: EntityType, counters?: CounterSource, label?: string): string {
+    const name = label ?? type;
+    return `[${name}_${this._next(name, counters)}]`;
   }
 
-  /** Generate a fake replacement for the given entity type. */
-  async generate(type: EntityType, counters?: CounterSource): Promise<string> {
+  /**
+   * Generate a fake replacement for the given entity type. Custom entities
+   * (those with a `label`) always get a numbered `[LABEL_N]` placeholder.
+   */
+  async generate(type: EntityType, counters?: CounterSource, label?: string): Promise<string> {
+    if (label !== undefined || type === EntityType.CUSTOM) {
+      return this._placeholder(type, counters, label);
+    }
     const faker = await _getFaker();
     if (!faker) return this._placeholder(type, counters);
 
@@ -110,8 +117,8 @@ export class SyntheticEngine {
   }
 
   /** Synchronous fallback — always returns a placeholder token. */
-  placeholder(type: EntityType): string {
-    return this._placeholder(type);
+  placeholder(type: EntityType, counters?: CounterSource, label?: string): string {
+    return this._placeholder(type, counters, label);
   }
 
   reset(): void {

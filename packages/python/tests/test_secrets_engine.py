@@ -99,3 +99,29 @@ class TestBearerToken:
         )
         # JWT should be picked up; bearer token may overlap
         assert len(entities) >= 1
+
+
+# ── PEM private keys: the body must be covered, not just the header ───────────
+
+_BODY = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7\nVJTUt9Us8cKjMzEfYyjiWA4R4/M2bS1GB4t7NXp98C3SC6dV"
+
+
+def test_private_key_full_block_covered():
+    from prompt_sanitizer.engines.secrets_engine import SecretsEngine
+    pem = f"-----BEGIN RSA PRIVATE KEY-----\n{_BODY}\n-----END RSA PRIVATE KEY-----"
+    (entity,) = SecretsEngine().detect(f"key: {pem} done")
+    assert entity.original == pem
+
+
+def test_truncated_private_key_body_covered():
+    from prompt_sanitizer.engines.secrets_engine import SecretsEngine
+    text = f"-----BEGIN PRIVATE KEY-----\n{_BODY}\nthanks for the help"
+    (entity,) = SecretsEngine().detect(text)
+    assert entity.original == f"-----BEGIN PRIVATE KEY-----\n{_BODY}"
+
+
+def test_pgp_private_key_block_covered():
+    from prompt_sanitizer.engines.secrets_engine import SecretsEngine
+    pem = f"-----BEGIN PGP PRIVATE KEY BLOCK-----\n\n{_BODY}\n-----END PGP PRIVATE KEY BLOCK-----"
+    (entity,) = SecretsEngine().detect(pem)
+    assert entity.original == pem

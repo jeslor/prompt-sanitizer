@@ -29,6 +29,19 @@ except ImportError:
     _HAS_FAKER = False
 
 
+#: Entity types that are never replaced with a Faker value.
+PLACEHOLDER_ONLY_TYPES: frozenset[EntityType] = frozenset({
+    EntityType.API_KEY,
+    EntityType.JWT,
+    EntityType.BEARER_TOKEN,
+    EntityType.AWS_ACCESS_KEY,
+    EntityType.AWS_SECRET_KEY,
+    EntityType.PRIVATE_KEY,
+    EntityType.DB_CONNECTION,
+    EntityType.CUSTOM,
+})
+
+
 class SyntheticEngine:
     """
     Generates context-appropriate fake replacement values.
@@ -45,7 +58,7 @@ class SyntheticEngine:
         self._fake = _Faker(locale) if _HAS_FAKER else None
         # Fallback counters, used only when no CounterSource (vault) is
         # passed to generate() — kept for direct/standalone callers.
-        self._counters: dict[EntityType, int] = defaultdict(int)
+        self._counters: dict[str, int] = defaultdict(int)
 
     # ── Public ───────────────────────────────────────────────────────────────
 
@@ -54,11 +67,29 @@ class SyntheticEngine:
         entity_type: EntityType,
         original: str = "",
         counters: Optional[CounterSource] = None,
+        label: Optional[str] = None,
     ) -> str:
-        """Return a fake value for *entity_type*."""
-        if self._fake is not None:
+        """
+        Return a fake value for *entity_type*.
+
+        Secrets/credentials and custom entities always get a numbered
+        placeholder (``[API_KEY_1]``, ``[EMPLOYEE_ID_1]``): a realistic-looking
+        fake secret is no more useful to a model than a placeholder, can trip
+        downstream secret scanners, and a fixed fake value would collide in the
+        vault when one prompt contains two different secrets.
+        """
+        if self._fake is not None and entity_type not in PLACEHOLDER_ONLY_TYPES:
             return self._faker_value(entity_type, original, counters)
-        return self._placeholder(entity_type, counters)
+        return self._placeholder(entity_type, counters, label=label)
+
+    def placeholder(
+        self,
+        entity_type: EntityType,
+        counters: Optional[CounterSource] = None,
+        label: Optional[str] = None,
+    ) -> str:
+        """Return a numbered placeholder token regardless of Faker availability."""
+        return self._placeholder(entity_type, counters, label=label)
 
     # ── Faker-backed generation ───────────────────────────────────────────────
 
@@ -103,37 +134,24 @@ class SyntheticEngine:
                 return f"{chr(f.random_int(65,90))}{f.random_int(10000000, 99999999)}"
             case EntityType.DRIVING_LICENSE:
                 return f"{chr(f.random_int(65,90))}{f.random_int(100000, 999999)}"
-            case EntityType.API_KEY:
-                return "sk-" + "".join(
-                    f.random_element("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
-                    for _ in range(48)
-                )
-            case EntityType.JWT:
-                return "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJSRURBQ1RFRCJ9.REDACTED_SIGNATURE"
-            case EntityType.BEARER_TOKEN:
-                return "REDACTED_" + "".join(
-                    f.random_element("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") for _ in range(16)
-                )
-            case EntityType.AWS_ACCESS_KEY:
-                return "AKIAIOSFODNN7EXAMPLE"
-            case EntityType.AWS_SECRET_KEY:
-                return "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
-            case EntityType.PRIVATE_KEY:
-                return "-----BEGIN PRIVATE KEY-----\nREDACTED\n-----END PRIVATE KEY-----"
-            case EntityType.DB_CONNECTION:
-                return f"postgresql://user:password@localhost:5432/{f.word()}"
             case _:
                 return self._placeholder(entity_type, counters)
 
     # ── Placeholder fallback (no Faker) ──────────────────────────────────────
 
-    def _placeholder(self, entity_type: EntityType, counters: Optional[CounterSource] = None) -> str:
+    def _placeholder(
+        self,
+        entity_type: EntityType,
+        counters: Optional[CounterSource] = None,
+        label: Optional[str] = None,
+    ) -> str:
+        name = label or entity_type.value
         if counters is not None:
-            n = counters.next_count(entity_type.value)
+            n = counters.next_count(name)
         else:
-            self._counters[entity_type] += 1
-            n = self._counters[entity_type]
-        return f"[{entity_type.value}_{n}]"
+            self._counters[name] += 1
+            n = self._counters[name]
+        return f"[{name}_{n}]"
 
 
 # ---------------------------------------------------------------------------

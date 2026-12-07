@@ -11,6 +11,11 @@ export interface DetectedEntity {
   layer: string;
   /** The replacement token/value that will be substituted */
   replacement?: string;
+  /**
+   * Custom label for user-defined entities registered with
+   * `Sanitizer.addEntity()` (e.g. `"EMPLOYEE_ID"`). Undefined for built-ins.
+   */
+  label?: string;
 }
 
 /** Result returned from every sanitize() call. */

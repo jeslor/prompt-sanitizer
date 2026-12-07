@@ -12,6 +12,7 @@ interface Pattern {
   regex: RegExp;
   confidence: number;
   validator?: (match: string) => boolean;
+  label?: string;
 }
 
 // ── Luhn validation ───────────────────────────────────────────────────────────
@@ -147,9 +148,16 @@ export class RegexEngine {
     entityType: EntityType,
     regex: RegExp,
     confidence = 0.75,
-    validator?: (match: string) => boolean
+    validator?: (match: string) => boolean,
+    label?: string,
   ): void {
-    this._patterns.push({ entityType, regex, confidence, ...(validator !== undefined ? { validator } : {}) });
+    this._patterns.push({
+      entityType,
+      regex,
+      confidence,
+      ...(validator !== undefined ? { validator } : {}),
+      ...(label !== undefined ? { label } : {}),
+    });
   }
 
   /** Detect all PII entities in ``text``. */
@@ -172,6 +180,7 @@ export class RegexEngine {
           end: match.index + value.length,
           confidence: pattern.confidence,
           layer: "regex",
+          ...(pattern.label !== undefined ? { label: pattern.label } : {}),
         });
       }
     }

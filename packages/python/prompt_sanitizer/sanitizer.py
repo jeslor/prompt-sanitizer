@@ -169,25 +169,47 @@ class Sanitizer:
     def add_entity(
         self,
         name: str,
-        pattern: str | None = None,
+        pattern: str,
         confidence: float = 0.85,
+        validator: Callable[[str], bool] | None = None,
+        flags: int = 0,
     ) -> None:
         """
-        Register a custom entity type with a regex pattern.
+        Register a custom entity with a regex pattern.
+
+        Matches are reported with ``entity_type=EntityType.CUSTOM`` and
+        ``label=name``, and are replaced with ``[NAME_1]``-style placeholders.
 
         Parameters
         ----------
         name:
-            A string name for the entity (used as the EntityType label).
+            Label for the entity, e.g. ``"EMPLOYEE_ID"``.  Normalised to
+            upper snake case so it is safe inside placeholder tokens.
         pattern:
             A regex pattern string.
         confidence:
             Detection confidence score (0–1).
+        validator:
+            Optional callable that receives the matched text and returns
+            ``False`` to reject the match (e.g. a checksum).
+        flags:
+            ``re`` flags for the pattern (case-sensitive by default).
+
+        Example::
+
+            s.add_entity("EMPLOYEE_ID", r"EMP-\\d{6}")
+            s.sanitize("Ticket for EMP-123456").text  # "Ticket for [EMPLOYEE_ID_1]"
         """
+        if not pattern:
+            raise ValueError("add_entity() requires a non-empty regex pattern")
+        label = _normalise_label(name)
         self._regex.add_pattern(
             EntityType.CUSTOM,
-            pattern or r".+",
+            pattern,
             confidence=confidence,
+            flags=flags,
+            validator=validator,
+            label=label,
         )
 
     async def stream(
@@ -340,7 +362,19 @@ class Sanitizer:
             if existing:
                 entity.replacement = existing
             else:
-                fake = self._synthetic.generate(entity.entity_type, entity.original, counters=vault)
+                fake = self._synthetic.generate(
+                    entity.entity_type, entity.original, counters=vault, label=entity.label
+                )
+                claimed_by = vault.get_original(fake)
+                if fake == entity.original or (
+                    claimed_by is not None and claimed_by != entity.original
+                ):
+                    # The fake value is already taken (or is the original
+                    # itself) — fall back to a numbered placeholder, which is
+                    # unique per vault, rather than raising a collision.
+                    fake = self._synthetic.placeholder(
+                        entity.entity_type, counters=vault, label=entity.label
+                    )
                 entity.replacement = vault.add(entity.original, fake)
 
         # 6. Reconstruct text right-to-left to preserve offsets
@@ -358,7 +392,7 @@ class Sanitizer:
                 self._audit.record(
                     AuditEvent(
                         timestamp=_now_iso(),
-                        entity_type=entity.entity_type.value,
+                        entity_type=entity.name,
                         confidence=entity.confidence,
                         layer=entity.layer,
                         redaction_method="synthetic" if entity.replacement and
@@ -376,6 +410,17 @@ class Sanitizer:
             tokens=tokens,
             score=score,
         )
+
+
+_LABEL_RE = re.compile(r"[^A-Z0-9]+")
+
+
+def _normalise_label(name: str) -> str:
+    """``"employee id"`` → ``"EMPLOYEE_ID"`` (safe inside ``[LABEL_1]`` tokens)."""
+    label = _LABEL_RE.sub("_", name.upper()).strip("_")
+    if not label:
+        raise ValueError(f"Invalid custom entity name: {name!r}")
+    return label
 
 
 # ---------------------------------------------------------------------------

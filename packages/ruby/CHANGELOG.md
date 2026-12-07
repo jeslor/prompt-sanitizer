@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **PEM private keys**: the whole key block is now detected (or the header plus
+  base64 body lines when the END marker is missing). Previously only the
+  `-----BEGIN … PRIVATE KEY-----` header was matched and the key body reached
+  the LLM. PGP `PRIVATE KEY BLOCK` armour is now covered too.
+- **FULL mode crash**: two different JWTs, private keys or DB URLs in one prompt
+  no longer raise `VaultCollisionError`. Secrets now always get numbered
+  placeholders (`[JWT_1]`, `[PRIVATE_KEY_2]`) instead of fixed fake look-alikes,
+  and any fake value that is already taken falls back to a placeholder.
+
 ### Added
 - **Rails integrations**: Railtie, Rack middleware, `ActionControllerConcern`,
   `ActiveJobConcern`, and an install generator (`rails g prompt_sanitizer:install`)

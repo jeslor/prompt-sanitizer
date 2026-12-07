@@ -174,6 +174,12 @@ module PromptSanitizer
                         else
                           @synthetic.placeholder(entity.entity_type, vault)
                         end
+          claimed_by = vault.original_for(replacement)
+          if replacement == entity.original || (claimed_by && claimed_by != entity.original)
+            # Fake value already taken (or equal to the original) — fall back
+            # to a numbered placeholder, unique per vault, instead of raising.
+            replacement = @synthetic.placeholder(entity.entity_type, vault)
+          end
           entity.replacement = vault.add(entity.original, replacement)
         end
       end

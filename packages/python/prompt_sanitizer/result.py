@@ -30,6 +30,15 @@ class DetectedEntity:
     replacement: str | None = None
     """The replacement value assigned during sanitization."""
 
+    label: str | None = None
+    """Custom label for user-defined entities (e.g. ``"EMPLOYEE_ID"``).
+    ``None`` for built-in types; see :attr:`name`."""
+
+    @property
+    def name(self) -> str:
+        """Display name: the custom label if set, else the entity type value."""
+        return self.label or self.entity_type.value
+
     @property
     def span_length(self) -> int:
         return self.end - self.start
@@ -39,7 +48,7 @@ class DetectedEntity:
 
     def __repr__(self) -> str:
         return (
-            f"DetectedEntity(type={self.entity_type.value!r}, "
+            f"DetectedEntity(type={self.name!r}, "
             f"text={self.original!r}, confidence={self.confidence:.2f})"
         )
 
