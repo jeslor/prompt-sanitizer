@@ -36,34 +36,74 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs",
-      "types": "./dist/index.d.ts"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./integrations/openai": {
+      "import": {
+        "types": "./dist/integrations/openai.d.ts",
+        "default": "./dist/integrations/openai.js"
+      },
+      "require": {
+        "types": "./dist/integrations/openai.d.cts",
+        "default": "./dist/integrations/openai.cjs"
+      }
     },
     "./integrations/vercel-ai": {
-      "import": "./dist/integrations/vercel-ai.js",
-      "require": "./dist/integrations/vercel-ai.cjs",
-      "types": "./dist/integrations/vercel-ai.d.ts"
+      "import": {
+        "types": "./dist/integrations/vercel-ai.d.ts",
+        "default": "./dist/integrations/vercel-ai.js"
+      },
+      "require": {
+        "types": "./dist/integrations/vercel-ai.d.cts",
+        "default": "./dist/integrations/vercel-ai.cjs"
+      }
     },
     "./integrations/express": {
-      "import": "./dist/integrations/express.js",
-      "require": "./dist/integrations/express.cjs",
-      "types": "./dist/integrations/express.d.ts"
+      "import": {
+        "types": "./dist/integrations/express.d.ts",
+        "default": "./dist/integrations/express.js"
+      },
+      "require": {
+        "types": "./dist/integrations/express.d.cts",
+        "default": "./dist/integrations/express.cjs"
+      }
     },
     "./integrations/nextjs": {
-      "import": "./dist/integrations/nextjs.js",
-      "require": "./dist/integrations/nextjs.cjs",
-      "types": "./dist/integrations/nextjs.d.ts"
+      "import": {
+        "types": "./dist/integrations/nextjs.d.ts",
+        "default": "./dist/integrations/nextjs.js"
+      },
+      "require": {
+        "types": "./dist/integrations/nextjs.d.cts",
+        "default": "./dist/integrations/nextjs.cjs"
+      }
     },
     "./integrations/langchain": {
-      "import": "./dist/integrations/langchain.js",
-      "require": "./dist/integrations/langchain.cjs",
-      "types": "./dist/integrations/langchain.d.ts"
+      "import": {
+        "types": "./dist/integrations/langchain.d.ts",
+        "default": "./dist/integrations/langchain.js"
+      },
+      "require": {
+        "types": "./dist/integrations/langchain.d.cts",
+        "default": "./dist/integrations/langchain.cjs"
+      }
     },
     "./integrations/llamaindex": {
-      "import": "./dist/integrations/llamaindex.js",
-      "require": "./dist/integrations/llamaindex.cjs",
-      "types": "./dist/integrations/llamaindex.d.ts"
+      "import": {
+        "types": "./dist/integrations/llamaindex.d.ts",
+        "default": "./dist/integrations/llamaindex.js"
+      },
+      "require": {
+        "types": "./dist/integrations/llamaindex.d.cts",
+        "default": "./dist/integrations/llamaindex.cjs"
+      }
     }
   },
   "files": [
@@ -71,11 +111,13 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsup src/index.ts --format esm,cjs --dts --clean",
+    "build": "tsup",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src tests"
+    "lint": "eslint src tests",
+    "check:exports": "node scripts/check-exports.mjs",
+    "prepublishOnly": "npm run build && npm run check:exports"
   },
   "optionalDependencies": {
     "@faker-js/faker": "^9.0.0",

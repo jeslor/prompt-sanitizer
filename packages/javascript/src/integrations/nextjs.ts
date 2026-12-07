@@ -120,13 +120,14 @@ export function createNextjsMiddleware(
     const { sanitized, session } = await sanitizeBodyFields(sanitizer, body, fields);
 
     // Rebuild the request with sanitized body
-    const sanitizedRequest = new Request(request.url, {
+    // `duplex` is required by some edge runtimes but missing from older lib types.
+    const init: RequestInit & { duplex: "half" } = {
       method: request.method,
       headers: request.headers,
       body: JSON.stringify(sanitized),
-      // @ts-expect-error – duplex is required in some edge runtimes
       duplex: "half",
-    });
+    };
+    const sanitizedRequest = new Request(request.url, init);
 
     const response = await fetch(sanitizedRequest);
 

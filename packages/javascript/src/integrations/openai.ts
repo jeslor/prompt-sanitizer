@@ -223,7 +223,7 @@ function createProxy(client: AnyOpenAIClient, sanitizer: Sanitizer): SanitizedCl
   const wrapped = new SanitizedClient(client, sanitizer);
   return new Proxy(wrapped, {
     get(target, prop) {
-      if (prop in target) return (target as Record<string | symbol, unknown>)[prop as string];
+      if (prop in target) return (target as unknown as Record<string, unknown>)[prop as string];
       return client[prop as string];
     },
   }) as SanitizedClient;
