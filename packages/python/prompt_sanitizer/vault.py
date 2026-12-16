@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 import threading
-from typing import Optional, TypedDict
+from typing import Callable, Optional, TypedDict
 
 from .exceptions import VaultCollisionError
 
@@ -94,20 +94,31 @@ class Vault:
 
     # ── Restore ──────────────────────────────────────────────────────────────
 
-    def restore(self, text: str) -> str:
+    def restore(self, text: str, transform: Optional[Callable[[str], str]] = None) -> str:
         """
         Replace all known replacement tokens in *text* with their originals.
 
         Replacements are applied longest-first to avoid partial substitutions
-        (e.g., ``[EMAIL_1]`` before ``[EMAIL]``).
+        (e.g., ``[EMAIL_10]`` before ``[EMAIL_1]``).
+
+        *transform*, if given, is applied to each original before it is
+        inserted — e.g. JSON string escaping when restoring inside a JSON
+        document such as tool-call arguments.
         """
         with self._lock:
             result = text
             for replacement, original in sorted(
                 self._reverse.items(), key=lambda x: len(x[0]), reverse=True
             ):
-                result = result.replace(replacement, original)
+                if replacement in result:
+                    value = transform(original) if transform else original
+                    result = result.replace(replacement, value)
         return result
+
+    def replacements(self) -> list[str]:
+        """Return all replacement tokens/values currently stored."""
+        with self._lock:
+            return list(self._reverse)
 
     # ── Lifecycle ────────────────────────────────────────────────────────────
 

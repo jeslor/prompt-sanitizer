@@ -246,9 +246,9 @@ class Sanitizer:
             async for chunk in s.stream(response, session=sess):
                 print(chunk, end="", flush=True)
         """
-        # Partial-token regex: catches vault tokens split across chunk boundaries
-        _PARTIAL = re.compile(r"\[[A-Z_]+(?:_\d+)?$|\[[A-Z_]*$")
-        buffer = ""
+        from .streaming import StreamDeanonymizer
+
+        restorer = StreamDeanonymizer(session) if session is not None else None
 
         async for chunk in source:
             # Accept both plain strings and OpenAI-style chunk objects
@@ -262,24 +262,21 @@ class Sanitizer:
                     # Non-text chunk (metadata, finish reason, etc.) — skip
                     continue
 
-            buffer += text
+            if restorer is None:
+                if text:
+                    yield text
+                continue
+            # Holds back only a tail that could still become a known
+            # replacement (placeholder or synthetic value), so values split
+            # across chunks are restored correctly.
+            ready = restorer.feed(text)
+            if ready:
+                yield ready
 
-            # Flush everything up to the start of a possible partial token
-            partial_match = _PARTIAL.search(buffer)
-            flush_up_to = partial_match.start() if partial_match else len(buffer)
-
-            if flush_up_to > 0:
-                to_flush = buffer[:flush_up_to]
-                buffer = buffer[flush_up_to:]
-                if session is not None:
-                    to_flush = session.deanonymize(to_flush)
-                yield to_flush
-
-        # Flush remaining buffer
-        if buffer:
-            if session is not None:
-                buffer = session.deanonymize(buffer)
-            yield buffer
+        if restorer is not None:
+            rest = restorer.flush()
+            if rest:
+                yield rest
 
     def guard(
         self,

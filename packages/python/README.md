@@ -349,9 +349,34 @@ from prompt_sanitizer.integrations.openai import wrap
 s = Sanitizer()
 client = wrap(openai.OpenAI(), sanitizer=s)
 response = client.chat.completions.create(
-    model="gpt-4o-mini",
+    model="gpt-5.5",
     messages=[{"role": "user", "content": "My card is 4111 1111 1111 1111"}],
 )
+```
+
+What the wrapper covers:
+
+- **Request:** message `content` (strings and text parts), plus the arguments
+  of earlier assistant `tool_calls` and `tool` results in the history.
+- **Response:** message `content` **and tool-call arguments** — the model only
+  ever sees placeholders, but your tool function receives the real values.
+  Arguments stay valid JSON even when a restored value contains quotes or
+  newlines.
+- **Async and streaming:** `wrap(openai.AsyncOpenAI(), s)` and `stream=True`
+  work as with the plain SDK. Values split across stream chunks (placeholders
+  and FULL-mode synthetic values) are restored correctly.
+- **Multi-turn:** pass `session=s.session()` to `wrap()` to share one vault
+  across calls; otherwise each call uses a fresh session.
+
+For any other SDK, `StreamDeanonymizer` gives you the same chunk-safe restore:
+
+```python
+from prompt_sanitizer import StreamDeanonymizer
+
+restorer = StreamDeanonymizer(session)
+for piece in my_llm_stream:
+    print(restorer.feed(piece), end="")
+print(restorer.flush())
 ```
 
 ### FastAPI middleware

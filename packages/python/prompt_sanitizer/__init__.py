@@ -35,6 +35,7 @@ from .modes import Mode
 from .result import DetectedEntity, SanitizeResult
 from .sanitizer import Sanitizer
 from .session import Session
+from .streaming import StreamDeanonymizer, json_string_escape
 from .vault import Vault
 from .vault_store import (
     VAULT_SNAPSHOT_VERSION,
@@ -70,11 +71,9 @@ __all__ = [
     "MemoryAuditLog",
     "SQLiteAuditLog",
     "AuditEvent",
-    # integrations (imported lazily — only available when extras installed)
-    "openai_wrapper",
-    "langchain_integration",
-    "fastapi_middleware",
-    "django_middleware",
-    "llamaindex_integration",
+    "StreamDeanonymizer",
+    "json_string_escape",
 ]
+# Integrations are imported from their own modules so their optional SDKs are
+# never required, e.g. ``from prompt_sanitizer.integrations.openai import wrap``.
 
