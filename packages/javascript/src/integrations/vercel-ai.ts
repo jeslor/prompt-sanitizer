@@ -32,8 +32,9 @@
  * ```
  *
  * Not restored: UI-message helpers such as `toUIMessageStreamResponse()`
- * pass through unchanged and show placeholders. Build UI responses from
- * `result.stream` instead.
+ * pass through unchanged and show placeholders. In Next.js, wrap the route
+ * with `withSanitizer` from `prompt-sanitizer/integrations/nextjs`, which
+ * restores the HTTP response instead.
  */
 
 import type { Sanitizer } from "../sanitizer.js";

@@ -111,7 +111,7 @@ console.log(audit.events());
 console.log(audit.export({ format: "csv" }));
 ```
 
-If `@faker-js/faker` is installed, replacements can look more realistic. Without it, the package falls back to placeholder tokens such as `[EMAIL_1]`.
+In `Mode.FULL`, if `@faker-js/faker` is installed, replacements are realistic fake values. FAST and SMART, and FULL without Faker, use placeholder tokens such as `[EMAIL_1]`.
 
 ## NER / `Mode.SMART`
 
@@ -264,7 +264,8 @@ What gets sanitized and restored:
   `fullStream`, `textStream` and `toTextStreamResponse()`. Values split across
   stream chunks are restored correctly.
 - **Not restored:** UI-message helpers such as `toUIMessageStreamResponse()`
-  pass through and show placeholders; build UI responses from `result.stream`.
+  pass through and show placeholders. In Next.js, wrap the route with
+  [`withSanitizer`](#nextjs), which restores the HTTP response instead.
 
 Pass `{ session }` as the third argument to share one vault across turns.
 
@@ -318,23 +319,28 @@ app.use(
 
 The middleware sanitizes configured request fields and restores values in JSON or string responses.
 
-## Next.js middleware
+## Next.js
+
+Wrap App Router route handlers with `withSanitizer`. The handler receives the request with its JSON body anonymized; its response is restored before it reaches the client. JSON responses are restored value by value; text responses and event streams (including AI SDK `toUIMessageStreamResponse()`) are restored chunk by chunk as they stream.
 
 ```ts
-import { Mode, Sanitizer } from "prompt-sanitizer";
-import {
-  createNextjsMiddleware,
-  matcherConfig,
-} from "prompt-sanitizer/integrations/nextjs";
-const sanitizer = new Sanitizer({ mode: Mode.FAST });
-export default createNextjsMiddleware(sanitizer, {
-  routes: ["/api/chat"],
-  fields: ["prompt", "message"],
+// app/api/chat/route.ts
+import { Sanitizer } from "prompt-sanitizer";
+import { withSanitizer } from "prompt-sanitizer/integrations/nextjs";
+import { streamText, convertToModelMessages } from "ai";
+
+const sanitizer = new Sanitizer();
+
+export const POST = withSanitizer(sanitizer, async (req) => {
+  const { messages } = await req.json(); // PII already replaced
+  const result = streamText({ model, messages: convertToModelMessages(messages) });
+  return result.toUIMessageStreamResponse(); // restored on the way out
 });
-export const config = matcherConfig(["/api/chat"]);
 ```
 
-This integration is edge-compatible and uses standard `Request` / `Response` APIs.
+Options: `fields` (top-level body fields to anonymize; default `prompt`, `messages`, `input`, `query`, `content`, `text`) and `getSession(request)` to reuse a persisted session across turns. Message arrays are handled whether each message has `content` (a string or text parts) or `parts` (AI SDK UI messages).
+
+`createNextjsMiddleware` is deprecated. Next.js middleware (`proxy.ts` in Next.js 16) cannot rewrite request bodies, so it forwards the rewritten request with `fetch()`, an extra round trip. Before 1.2 it also forwarded requests it did not handle, which sent them back through the middleware in an endless loop; upgrade or switch to `withSanitizer`.
 
 ## LangChain.js
 
@@ -503,36 +509,25 @@ enum Mode {
 
 Common built-in values:
 
+The names are the same in the Python, JavaScript and Ruby packages; the canonical list is [`spec/entities.json`](https://github.com/jeslor/prompt_sanitizer/blob/main/spec/entities.json).
+
+| Detected by                  | Entities |
+| ---------------------------- | -------- |
+| patterns (every mode)         | `EMAIL`, `PHONE`, `SSN`, `CREDIT_CARD`, `IBAN`, `CRYPTO_ADDRESS`, `IP_ADDRESS`, `MAC_ADDRESS`, `URL`, `DATE_OF_BIRTH`, `PASSPORT`, `ZIP_CODE` |
+| secret patterns (every mode)  | `API_KEY`, `JWT`, `BEARER_TOKEN`, `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `PRIVATE_KEY`, `DB_CONNECTION`, `PASSWORD` |
+| local NER (SMART, FULL)       | `PERSON`, `ORGANIZATION`, `LOCATION`, `ADDRESS`, `AGE`, `BANK_ACCOUNT`, `DRIVING_LICENSE`, `MISC` |
+| your own patterns             | `CUSTOM`, reported under your `label` (`addEntity`) |
+
+Secrets are always replaced with placeholders (`[API_KEY_1]`), never with fake values. Fake values are used in FULL mode only; FAST and SMART use `[TYPE_N]` placeholders.
+
+`DATE` is not detected by default: ordinary dates, order numbers and ticket IDs are left alone, because rewriting them changes what the model is reasoning about. Register a pattern if you want it:
+
 ```ts
-EMAIL;
-PHONE;
-SSN;
-CREDIT_CARD;
-IBAN;
-IP_ADDRESS;
-MAC_ADDRESS;
-URL;
-CRYPTO_ADDRESS;
-DATE_OF_BIRTH;
-PASSPORT;
-DRIVING_LICENSE;
-PERSON_NAME;
-LOCATION;
-ORGANIZATION;
-AGE;
-GENDER;
-NATIONALITY;
-RELIGION;
-API_KEY;
-SECRET_KEY;
-PASSWORD;
-JWT_TOKEN;
-PRIVATE_KEY;
-DATABASE_URL;
-AWS_KEY;
-OAUTH_TOKEN;
-CUSTOM;
+sanitizer.addEntity("DATE", /\b\d{4}-\d{2}-\d{2}\b/);
 ```
+
+The 1.1 names `PERSON_NAME`, `JWT_TOKEN`, `DATABASE_URL`, `AWS_KEY`, `OAUTH_TOKEN` and `SECRET_KEY` are deprecated aliases with the canonical values (`EntityType.PERSON_NAME === EntityType.PERSON`). `GENDER`, `NATIONALITY` and `RELIGION` were never detected and will be removed in 2.0.
+
 
 ## Notes
 
