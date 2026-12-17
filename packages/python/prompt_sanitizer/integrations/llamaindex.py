@@ -30,7 +30,7 @@ Requires::
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Optional, Sequence
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from ..sanitizer import Sanitizer
@@ -69,7 +69,7 @@ class PromptSanitizerPostprocessor:
 
     def __init__(
         self,
-        sanitizer: "Sanitizer",
+        sanitizer: Sanitizer,
         restore_in_response: bool = True,
     ) -> None:
         _require_llamaindex()

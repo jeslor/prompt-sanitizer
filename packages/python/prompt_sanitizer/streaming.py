@@ -15,7 +15,8 @@ cannot become a replacement — e.g. an ordinary ``[`` in Markdown.
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Callable, Optional, Union
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .session import Session
@@ -52,8 +53,8 @@ class StreamDeanonymizer:
 
     def __init__(
         self,
-        source: Union["Session", "Vault"],
-        transform: Optional[Callable[[str], str]] = None,
+        source: Session | Vault,
+        transform: Callable[[str], str] | None = None,
     ) -> None:
         self._vault: Vault = getattr(source, "vault", source)  # Session exposes .vault
         self._transform = transform
@@ -65,7 +66,8 @@ class StreamDeanonymizer:
             return ""
         self._buffer += fragment
         hold = self._held_suffix_length(self._buffer)
-        ready, self._buffer = self._buffer[: len(self._buffer) - hold], self._buffer[len(self._buffer) - hold:]
+        cut = len(self._buffer) - hold
+        ready, self._buffer = self._buffer[:cut], self._buffer[cut:]
         return self._vault.restore(ready, self._transform) if ready else ""
 
     def flush(self) -> str:

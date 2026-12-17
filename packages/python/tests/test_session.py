@@ -72,11 +72,11 @@ class TestSession:
         sess = s.session()
         sess.anonymize("user@example.com")
         mapping = sess.mapping
-        assert any("user@example.com" in k for k in mapping.keys())
+        assert any("user@example.com" in k for k in mapping)
 
     def test_session_id_passed(self, s):
-        from prompt_sanitizer.audit import MemoryAuditLog
         from prompt_sanitizer import Mode
+        from prompt_sanitizer.audit import MemoryAuditLog
         audit = MemoryAuditLog()
         s_with_audit = Sanitizer(mode=Mode.FULL, audit_log=audit)
         sess = s_with_audit.session(session_id="test-session-42")

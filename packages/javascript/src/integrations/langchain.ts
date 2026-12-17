@@ -15,7 +15,7 @@
  * import { SanitizedLLM } from "prompt-sanitizer/integrations/langchain";
  *
  * const sanitizer = new Sanitizer();
- * const llm = new SanitizedLLM(new ChatOpenAI({ model: "gpt-4o" }), sanitizer);
+ * const llm = new SanitizedLLM(new ChatOpenAI({ model: "gpt-5.5" }), sanitizer);
  *
  * const response = await llm.invoke("My email is alice@example.com, help me.");
  * // response has PII restored — the underlying LLM never saw the real email

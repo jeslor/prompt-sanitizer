@@ -7,7 +7,8 @@ synthetic replacement, vault, and audit log.
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, AsyncGenerator, AsyncIterable, Callable
+from collections.abc import AsyncGenerator, AsyncIterable, Callable
+from typing import TYPE_CHECKING
 
 from .audit import AuditEvent, BaseAuditLog, MemoryAuditLog, _hash_value, _now_iso
 from .engines.ner_engine import NEREngine
@@ -149,9 +150,9 @@ class Sanitizer:
     def session(
         self,
         session_id: str | None = None,
-        store: "BaseVaultStore | None" = None,
+        store: BaseVaultStore | None = None,
         auto_persist: bool = False,
-    ) -> "Session":
+    ) -> Session:
         """
         Create a :class:`Session` for multi-turn anonymize/deanonymize workflows.
 
@@ -215,7 +216,7 @@ class Sanitizer:
     async def stream(
         self,
         source: AsyncIterable,
-        session: "Session | None" = None,
+        session: Session | None = None,
     ) -> AsyncGenerator[str, None]:
         """
         Wrap an async LLM output stream, deanonymizing each chunk as it arrives.
@@ -238,7 +239,7 @@ class Sanitizer:
             clean = sess.anonymize(user_message)
 
             response = await openai.chat.completions.create(
-                model="gpt-4o",
+                model="gpt-5.5",
                 messages=[{"role": "user", "content": clean}],
                 stream=True,
             )

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import re
 import threading
-from typing import Callable, Optional, TypedDict
+from collections.abc import Callable
+from typing import TypedDict
 
 from .exceptions import VaultCollisionError
 
@@ -84,17 +85,17 @@ class Vault:
 
     # ── Read ─────────────────────────────────────────────────────────────────
 
-    def get_replacement(self, original: str) -> Optional[str]:
+    def get_replacement(self, original: str) -> str | None:
         """Return the replacement for *original*, or None if not stored."""
         return self._forward.get(original)
 
-    def get_original(self, replacement: str) -> Optional[str]:
+    def get_original(self, replacement: str) -> str | None:
         """Return the original value for *replacement*, or None if not stored."""
         return self._reverse.get(replacement)
 
     # ── Restore ──────────────────────────────────────────────────────────────
 
-    def restore(self, text: str, transform: Optional[Callable[[str], str]] = None) -> str:
+    def restore(self, text: str, transform: Callable[[str], str] | None = None) -> str:
         """
         Replace all known replacement tokens in *text* with their originals.
 

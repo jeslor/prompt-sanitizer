@@ -25,10 +25,9 @@ import json
 import sqlite3
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
-
 
 # ---------------------------------------------------------------------------
 # AuditEvent — what we store (never the raw PII)
@@ -46,7 +45,7 @@ class AuditEvent:
 
 
 def _now_iso() -> str:
-    return datetime.now(tz=timezone.utc).isoformat()
+    return datetime.now(tz=UTC).isoformat()
 
 
 def _hash_value(value: str) -> str:
@@ -62,9 +61,9 @@ def _parse_since(since: str | datetime | None) -> datetime | None:
     # Add a 1-second grace buffer so that events recorded just before the
     # cutoff is computed are still included (avoids sub-second race conditions).
     if since.endswith("d"):
-        return datetime.now(tz=timezone.utc) - timedelta(days=int(since[:-1])) - timedelta(seconds=1)
+        return datetime.now(tz=UTC) - timedelta(days=int(since[:-1])) - timedelta(seconds=1)
     if since.endswith("h"):
-        return datetime.now(tz=timezone.utc) - timedelta(hours=int(since[:-1])) - timedelta(seconds=1)
+        return datetime.now(tz=UTC) - timedelta(hours=int(since[:-1])) - timedelta(seconds=1)
     # Try ISO string
     return datetime.fromisoformat(since)
 
@@ -179,7 +178,8 @@ class SQLiteAuditLog(BaseAuditLog):
         with self._connect() as conn:
             conn.execute(
                 "INSERT INTO audit_events "
-                "(timestamp, entity_type, confidence, layer, redaction_method, text_hash, session_id) "
+                "(timestamp, entity_type, confidence, layer, redaction_method, text_hash, "
+                "session_id) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (
                     event.timestamp,

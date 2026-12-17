@@ -3,7 +3,7 @@
 TypeScript-first PII sanitization for LLM pipelines in Node.js.
 
 - **npm:** `prompt-sanitizer`
-- **Node:** `>= 18`
+- **Node:** `>= 22`
 - **Required deps:** none in `Mode.FAST`
 - **Optional extras:** `@huggingface/transformers` for NER, `@faker-js/faker` for realistic synthetic replacements
 - **Formats:** ESM + CJS + bundled `.d.ts`
@@ -364,7 +364,7 @@ LLM wrapper example:
 ```ts
 import { ChatOpenAI } from "@langchain/openai";
 import { SanitizedLLM } from "prompt-sanitizer/integrations/langchain";
-const llm = new ChatOpenAI({ model: "gpt-4o-mini" });
+const llm = new ChatOpenAI({ model: "gpt-5.5" });
 const safeLLM = new SanitizedLLM(llm, sanitizer);
 const reply = await safeLLM.invoke(
   "Contact alice@example.com with the summary.",
@@ -509,7 +509,7 @@ enum Mode {
 
 Common built-in values:
 
-The names are the same in the Python, JavaScript and Ruby packages; the canonical list is [`spec/entities.json`](https://github.com/jeslor/prompt_sanitizer/blob/main/spec/entities.json).
+The names are the same in the Python, JavaScript and Ruby packages; the canonical list is [`spec/entities.json`](https://github.com/jeslor/prompt-sanitizer/blob/main/spec/entities.json).
 
 | Detected by                  | Entities |
 | ---------------------------- | -------- |

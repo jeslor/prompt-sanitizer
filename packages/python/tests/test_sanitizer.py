@@ -43,7 +43,7 @@ class TestSanitize:
         result = s.sanitize("Email: user@test.com")
         assert len(result.tokens) >= 1
         original = list(result.tokens.keys())[0]
-        assert "user@test.com" == original
+        assert original == "user@test.com"
 
     def test_score_positive(self, s):
         result = s.sanitize("SSN 123-45-6789")

@@ -1,9 +1,5 @@
 """Tests for the Audit Log backends."""
 import json
-import tempfile
-from pathlib import Path
-
-import pytest
 
 from prompt_sanitizer.audit import AuditEvent, MemoryAuditLog, SQLiteAuditLog, _now_iso
 

@@ -1,5 +1,10 @@
 # Benchmark Results
 
+> **Out of date.** These tables were recorded before 1.2, which changed what
+> FAST mode detects (see `spec/`), and the Python runner did not work against
+> the 1.1 API until it was fixed in 1.2. Current FAST-mode numbers are in the
+> top-level README; a larger benchmark is being rebuilt.
+
 > Run these yourself — see [README.md](./README.md) for setup.
 > Reference environment: MacBook Pro M2 · 16 GB · Python 3.11 · Node 20.
 

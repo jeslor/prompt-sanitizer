@@ -221,7 +221,12 @@ class TestStreaming:
         )
         chunks = list(stream)
         text = "".join(
-            (c["choices"][0]["delta"]["content"] if isinstance(c, dict) else c.choices[0].delta.content) or ""
+            (
+                c["choices"][0]["delta"]["content"]
+                if isinstance(c, dict)
+                else c.choices[0].delta.content
+            )
+            or ""
             for c in chunks
         )
         assert text.startswith("to ")
@@ -231,9 +236,11 @@ class TestStreaming:
         def reply(messages, **_):
             token = messages[-1]["content"].split()[-1]
             args = json.dumps({"to": token})
-            chunks = [_chunk(tool_calls=[NS(index=0, id="c1", function=NS(name="send", arguments=""))])]
+            first = NS(index=0, id="c1", function=NS(name="send", arguments=""))
+            chunks = [_chunk(tool_calls=[first])]
             for part in _split(args, 3):
-                chunks.append(_chunk(tool_calls=[NS(index=0, id=None, function=NS(name=None, arguments=part))]))
+                delta = NS(index=0, id=None, function=NS(name=None, arguments=part))
+                chunks.append(_chunk(tool_calls=[delta]))
             chunks.append(_chunk(finish="tool_calls"))
             return iter(chunks)
 
@@ -278,7 +285,7 @@ class TestRealOpenAITypes:
             token = messages[-1]["content"].split()[-1]
             text = f"Hi {token}!"
             out = []
-            for i, part in enumerate(_split(text, 2)):
+            for part in _split(text, 2):
                 out.append(Chunk.model_validate({
                     "id": "x", "object": "chat.completion.chunk", "created": 0, "model": "m",
                     "choices": [{"index": 0, "delta": {"content": part}, "finish_reason": None}],

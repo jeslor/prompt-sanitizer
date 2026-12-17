@@ -17,7 +17,7 @@ Usage::
     from prompt_sanitizer.integrations.langchain import PromptSanitizerRunnable
 
     sanitizer = Sanitizer()
-    llm = ChatOpenAI(model="gpt-4o")
+    llm = ChatOpenAI(model="gpt-5.5")
 
     # LCEL pipeline — sanitizer runs first, LLM runs second
     chain = PromptSanitizerRunnable(sanitizer) | llm
@@ -32,7 +32,7 @@ Requires::
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Iterator, Optional
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from ..sanitizer import Sanitizer
@@ -65,7 +65,7 @@ class PromptSanitizerRunnable:
         result = chain.invoke("Call me at 555-867-5309")
     """
 
-    def __init__(self, sanitizer: "Sanitizer") -> None:
+    def __init__(self, sanitizer: Sanitizer) -> None:
         _require_langchain()
         from langchain_core.runnables import RunnableSerializable  # noqa: F401
         self._sanitizer = sanitizer
@@ -99,10 +99,10 @@ class PromptSanitizerRunnable:
         config.setdefault("metadata", {})["_ps_session"] = session
         return clean
 
-    def __or__(self, other: Any) -> "_SanitizerChain":
+    def __or__(self, other: Any) -> _SanitizerChain:
         return _SanitizerChain(self, other)
 
-    def __ror__(self, other: Any) -> "_SanitizerChain":
+    def __ror__(self, other: Any) -> _SanitizerChain:
         return _SanitizerChain(other, self)
 
 
@@ -124,7 +124,7 @@ class _SanitizerChain:
             return result
 
         # Deanonymize string or message output
-        from langchain_core.messages import BaseMessage, AIMessage
+        from langchain_core.messages import BaseMessage
 
         if isinstance(result, str):
             return session.deanonymize(result)
@@ -156,7 +156,7 @@ class _SanitizerChain:
             )
         return result
 
-    def __or__(self, other: Any) -> "_SanitizerChain":
+    def __or__(self, other: Any) -> _SanitizerChain:
         # Chain further: wrap downstream into a new chain
         class _Extended(_SanitizerChain):
             def invoke(self_, input: Any, config: Any = None, **kwargs: Any) -> Any:
@@ -186,7 +186,7 @@ class SanitizedLLM:
         response = llm.invoke("My email is bob@corp.com")
     """
 
-    def __init__(self, llm: Any, sanitizer: "Sanitizer") -> None:
+    def __init__(self, llm: Any, sanitizer: Sanitizer) -> None:
         _require_langchain()
         self._llm = llm
         self._sanitizer = sanitizer

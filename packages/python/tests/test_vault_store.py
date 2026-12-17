@@ -10,7 +10,6 @@ from prompt_sanitizer.vault_store import (
     to_vault_snapshot,
 )
 
-
 # ---------------------------------------------------------------------------
 # Vault counters
 # ---------------------------------------------------------------------------
@@ -41,7 +40,8 @@ def test_hydrate_restores_mappings_and_reconciles_counters():
         "mappings": {"alice@example.com": "[EMAIL_1]", "Bob Smith": "[PERSON_3]"},
         "counters": {"EMAIL": 1},  # PERSON counter deliberately omitted
     })
-    assert vault.restore("Hi [PERSON_3], email [EMAIL_1]") == "Hi Bob Smith, email alice@example.com"
+    restored = vault.restore("Hi [PERSON_3], email [EMAIL_1]")
+    assert restored == "Hi Bob Smith, email alice@example.com"
     # Reconciled from mapping text since it wasn't in counters.
     assert vault.next_count("PERSON") == 4
     # Explicitly restored.
@@ -101,7 +101,8 @@ def test_sqlite_store_unknown_session_returns_none(tmp_path):
 def test_sqlite_store_upsert_overwrites(tmp_path):
     store = SQLiteVaultStore(tmp_path / "vault.db")
     store.save("s1", to_vault_snapshot("s1", {"mappings": {"a": "[A_1]"}, "counters": {"A": 1}}))
-    store.save("s1", to_vault_snapshot("s1", {"mappings": {"a": "[A_1]", "b": "[B_1]"}, "counters": {"A": 1, "B": 1}}))
+    data = {"mappings": {"a": "[A_1]", "b": "[B_1]"}, "counters": {"A": 1, "B": 1}}
+    store.save("s1", to_vault_snapshot("s1", data))
     loaded = store.load("s1")
     assert loaded.mappings == {"a": "[A_1]", "b": "[B_1]"}
 

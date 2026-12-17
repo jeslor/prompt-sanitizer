@@ -23,9 +23,8 @@ import json
 import sqlite3
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Optional
 
 from .exceptions import VaultStoreError
 from .vault import VaultData
@@ -48,7 +47,7 @@ def to_vault_snapshot(session_id: str, data: VaultData) -> VaultSnapshot:
     return VaultSnapshot(
         version=VAULT_SNAPSHOT_VERSION,
         session_id=session_id,
-        updated_at=datetime.now(tz=timezone.utc).isoformat(),
+        updated_at=datetime.now(tz=UTC).isoformat(),
         mappings=dict(data["mappings"]),
         counters=dict(data["counters"]),
     )
@@ -72,7 +71,7 @@ class BaseVaultStore(ABC):
     """Implement this to plug in a custom vault persistence backend."""
 
     @abstractmethod
-    def load(self, session_id: str) -> Optional[VaultSnapshot]: ...
+    def load(self, session_id: str) -> VaultSnapshot | None: ...
 
     @abstractmethod
     def save(self, session_id: str, snapshot: VaultSnapshot) -> None: ...
@@ -98,7 +97,7 @@ class MemoryVaultStore(BaseVaultStore):
     def __init__(self) -> None:
         self._snapshots: dict[str, VaultSnapshot] = {}
 
-    def load(self, session_id: str) -> Optional[VaultSnapshot]:
+    def load(self, session_id: str) -> VaultSnapshot | None:
         snapshot = self._snapshots.get(session_id)
         return VaultSnapshot(**asdict(snapshot)) if snapshot else None
 
@@ -138,7 +137,7 @@ class SQLiteVaultStore(BaseVaultStore):
         conn.row_factory = sqlite3.Row
         return conn
 
-    def load(self, session_id: str) -> Optional[VaultSnapshot]:
+    def load(self, session_id: str) -> VaultSnapshot | None:
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT * FROM vault_snapshots WHERE session_id = ?", (session_id,)

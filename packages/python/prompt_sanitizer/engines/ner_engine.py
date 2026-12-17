@@ -84,8 +84,8 @@ class NEREngine:
 
         try:
             from transformers import pipeline  # type: ignore[import]
-        except ImportError:
-            raise MissingDependencyError("transformers", "nlp")
+        except ImportError as err:
+            raise MissingDependencyError("transformers", "nlp") from err
 
         os.makedirs(_CACHE_DIR, exist_ok=True)
 
@@ -125,7 +125,6 @@ class NEREngine:
             if entity_type is None:
                 continue
 
-            word: str = item["word"]
             start: int = item["start"]
             end: int = item["end"]
             score: float = float(item["score"])

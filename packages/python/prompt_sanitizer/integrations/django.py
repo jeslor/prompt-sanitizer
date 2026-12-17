@@ -37,7 +37,8 @@ Requires::
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any, Sequence
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from ..sanitizer import Sanitizer
@@ -52,7 +53,7 @@ def _require_django() -> None:
         ) from exc
 
 
-def _get_default_sanitizer() -> "Sanitizer":
+def _get_default_sanitizer() -> Sanitizer:
     """Return the sanitizer configured in Django settings, or a default one."""
     try:
         from django.conf import settings
@@ -101,7 +102,7 @@ class SanitizerMiddleware:
     def __init__(
         self,
         get_response: Any,
-        sanitizer: "Sanitizer | None" = None,
+        sanitizer: Sanitizer | None = None,
         routes: Sequence[str] | None = None,
         restore_response: bool = False,
     ) -> None:

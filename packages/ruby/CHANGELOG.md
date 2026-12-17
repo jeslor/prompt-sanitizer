@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Ruby ≥ 3.3 required.** Ruby 3.1 and 3.2 are end-of-life; CI now tests 3.3
+  and 3.4.
 - **Shared patterns**: the built-in patterns are generated from
   `spec/patterns.json`, shared with the Python and JavaScript packages, and the
   gem runs the shared conformance cases. New detections: Amex and Mastercard

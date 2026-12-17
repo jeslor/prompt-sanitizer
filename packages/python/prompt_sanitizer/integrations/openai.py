@@ -46,7 +46,8 @@ from __future__ import annotations
 import copy
 import inspect
 import json
-from typing import TYPE_CHECKING, Any, AsyncIterator, Iterator, Optional
+from collections.abc import AsyncIterator, Iterator
+from typing import TYPE_CHECKING, Any
 
 from ..streaming import StreamDeanonymizer, json_string_escape
 
@@ -75,7 +76,7 @@ def _set(obj: Any, name: str, value: Any) -> None:
 
 # ── Request side ─────────────────────────────────────────────────────────────
 
-def _anonymize_json_leaves(value: Any, session: "Session") -> Any:
+def _anonymize_json_leaves(value: Any, session: Session) -> Any:
     if isinstance(value, str):
         return session.anonymize(value)
     if isinstance(value, list):
@@ -85,7 +86,7 @@ def _anonymize_json_leaves(value: Any, session: "Session") -> Any:
     return value
 
 
-def _anonymize_arguments(arguments: str, session: "Session") -> str:
+def _anonymize_arguments(arguments: str, session: Session) -> str:
     """Anonymize string values inside a JSON arguments document."""
     try:
         parsed = json.loads(arguments)
@@ -94,14 +95,14 @@ def _anonymize_arguments(arguments: str, session: "Session") -> str:
     return json.dumps(_anonymize_json_leaves(parsed, session), ensure_ascii=False)
 
 
-def _sanitize_function(fn: dict, session: "Session") -> dict:
+def _sanitize_function(fn: dict, session: Session) -> dict:
     fn = dict(fn)
     if isinstance(fn.get("arguments"), str):
         fn["arguments"] = _anonymize_arguments(fn["arguments"], session)
     return fn
 
 
-def _sanitize_messages(messages: list[dict], session: "Session") -> list[dict]:
+def _sanitize_messages(messages: list[dict], session: Session) -> list[dict]:
     """Return a copy of *messages* with content and tool-call arguments anonymized."""
     sanitized = []
     for msg in messages:
@@ -132,14 +133,14 @@ def _sanitize_messages(messages: list[dict], session: "Session") -> list[dict]:
 
 # ── Response side ────────────────────────────────────────────────────────────
 
-def _restore_arguments(arguments: str, session: "Session") -> str:
+def _restore_arguments(arguments: str, session: Session) -> str:
     # Placeholders sit inside JSON string literals, so originals are
     # JSON-escaped on insertion — a restored value containing quotes or
     # newlines (e.g. a PEM key) cannot break the arguments document.
     return session.vault.restore(arguments, json_string_escape)
 
 
-def _deanonymize_message(msg: Any, session: "Session") -> None:
+def _deanonymize_message(msg: Any, session: Session) -> None:
     content = _get(msg, "content")
     if isinstance(content, str):
         _set(msg, "content", session.deanonymize(content))
@@ -153,7 +154,7 @@ def _deanonymize_message(msg: Any, session: "Session") -> None:
         _set(fc, "arguments", _restore_arguments(_get(fc, "arguments"), session))
 
 
-def _deanonymize_response(response: Any, session: "Session") -> Any:
+def _deanonymize_response(response: Any, session: Session) -> Any:
     """Restore originals in every choice's content and tool-call arguments."""
     for choice in _get(response, "choices") or []:
         msg = _get(choice, "message")
@@ -165,7 +166,7 @@ def _deanonymize_response(response: Any, session: "Session") -> Any:
 class _ChunkRestorer:
     """Per-stream state: one restorer per choice's content and per tool call."""
 
-    def __init__(self, session: "Session") -> None:
+    def __init__(self, session: Session) -> None:
         self._session = session
         self._content: dict[int, StreamDeanonymizer] = {}
         self._args: dict[tuple[int, int], StreamDeanonymizer] = {}
@@ -212,7 +213,7 @@ class _ChunkRestorer:
             calls.append({"index": ti, "function": {"arguments": text}})
         _set(delta, "tool_calls", calls)
 
-    def leftover_chunk(self) -> Optional[Any]:
+    def leftover_chunk(self) -> Any | None:
         """A final chunk carrying text still buffered when the stream ended early."""
         content = {ci: r.flush() for ci, r in self._content.items()}
         args = {key: r.flush() for key, r in self._args.items()}
@@ -238,7 +239,7 @@ class _ChunkRestorer:
 class _RestoredStream:
     """Iterator over a sync stream that restores originals chunk by chunk."""
 
-    def __init__(self, stream: Any, session: "Session") -> None:
+    def __init__(self, stream: Any, session: Session) -> None:
         self._stream = stream
         self._restorer = _ChunkRestorer(session)
 
@@ -249,7 +250,7 @@ class _RestoredStream:
         if leftover is not None:
             yield leftover
 
-    def __enter__(self) -> "_RestoredStream":
+    def __enter__(self) -> _RestoredStream:
         return self
 
     def __exit__(self, *exc: Any) -> None:
@@ -267,7 +268,7 @@ class _RestoredStream:
 class _AsyncRestoredStream:
     """Async iterator over an async stream that restores originals chunk by chunk."""
 
-    def __init__(self, stream: Any, session: "Session") -> None:
+    def __init__(self, stream: Any, session: Session) -> None:
         self._stream = stream
         self._restorer = _ChunkRestorer(session)
 
@@ -281,7 +282,7 @@ class _AsyncRestoredStream:
     def __aiter__(self) -> AsyncIterator[Any]:
         return self._iterate()
 
-    async def __aenter__(self) -> "_AsyncRestoredStream":
+    async def __aenter__(self) -> _AsyncRestoredStream:
         return self
 
     async def __aexit__(self, *exc: Any) -> None:
@@ -298,13 +299,13 @@ class _AsyncRestoredStream:
         return getattr(self._stream, name)
 
 
-def _finish(result: Any, session: "Session", stream: bool) -> Any:
+def _finish(result: Any, session: Session, stream: bool) -> Any:
     if stream:
         return _RestoredStream(result, session)
     return _deanonymize_response(result, session)
 
 
-async def _afinish(awaitable: Any, session: "Session", stream: bool) -> Any:
+async def _afinish(awaitable: Any, session: Session, stream: bool) -> Any:
     result = await awaitable
     if stream:
         return _AsyncRestoredStream(result, session)
@@ -317,7 +318,7 @@ class _SanitizedCompletions:
     """Proxy for ``client.chat.completions`` that sanitizes in/out."""
 
     def __init__(
-        self, completions: Any, sanitizer: "Sanitizer", session: Optional["Session"]
+        self, completions: Any, sanitizer: Sanitizer, session: Session | None
     ) -> None:
         self._completions = completions
         self._sanitizer = sanitizer
@@ -349,7 +350,7 @@ class _SanitizedCompletions:
 
 class _SanitizedChat:
     def __init__(
-        self, chat: Any, sanitizer: "Sanitizer", session: Optional["Session"]
+        self, chat: Any, sanitizer: Sanitizer, session: Session | None
     ) -> None:
         self._chat = chat
         self.completions = _SanitizedCompletions(chat.completions, sanitizer, session)
@@ -367,7 +368,7 @@ class _SanitizedClient:
     """
 
     def __init__(
-        self, client: Any, sanitizer: "Sanitizer", session: Optional["Session"] = None
+        self, client: Any, sanitizer: Sanitizer, session: Session | None = None
     ) -> None:
         self._client = client
         self.chat = _SanitizedChat(client.chat, sanitizer, session)
@@ -377,7 +378,7 @@ class _SanitizedClient:
 
 
 def wrap(
-    client: Any, sanitizer: "Sanitizer", session: Optional["Session"] = None
+    client: Any, sanitizer: Sanitizer, session: Session | None = None
 ) -> _SanitizedClient:
     """
     Wrap an ``openai.OpenAI`` or ``openai.AsyncOpenAI`` client.

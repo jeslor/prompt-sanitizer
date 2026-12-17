@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from prompt_sanitizer import Sanitizer
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
@@ -65,7 +65,7 @@ class TestOpenAIWrap:
 
         # Pre-populate a session vault so we know what token → original mapping
         session = s.session()
-        token = session.anonymize("alice@example.com")
+        session.anonymize("alice@example.com")
         # token is something like [EMAIL_1]
         pii_token = list(session.mapping.values())[0]
 
@@ -133,7 +133,7 @@ class _FakeMessage:
     def __init__(self, content: str) -> None:
         self.content = content
 
-    def model_copy(self, *, update: dict) -> "_FakeMessage":
+    def model_copy(self, *, update: dict) -> _FakeMessage:
         return _FakeMessage(update.get("content", self.content))
 
 
@@ -233,9 +233,6 @@ def _make_receive(body: bytes) -> Any:
         return {"type": "http.disconnect"}
 
     return receive
-
-
-from typing import Any
 
 
 class TestFastAPIMiddleware:
@@ -450,7 +447,7 @@ class _FakeNode:
     def __init__(self, text: str) -> None:
         self.text = text
 
-    def model_copy(self, *, update: dict) -> "_FakeNode":
+    def model_copy(self, *, update: dict) -> _FakeNode:
         return _FakeNode(update.get("text", self.text))
 
 
@@ -459,7 +456,7 @@ class _FakeNodeWithScore:
         self.node = node
         self.score = score
 
-    def model_copy(self, *, update: dict) -> "_FakeNodeWithScore":
+    def model_copy(self, *, update: dict) -> _FakeNodeWithScore:
         return _FakeNodeWithScore(update.get("node", self.node), self.score)
 
 

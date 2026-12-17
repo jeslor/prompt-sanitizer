@@ -6,7 +6,7 @@ PII and secret sanitization for Python LLM pipelines.
 
 ## Install
 
-Python 3.10+.
+Python 3.11+.
 
 ```bash
 pip install ai-prompt-sanitizer
@@ -408,7 +408,7 @@ PROMPT_SANITIZER = {
 
 ## Entity types
 
-The names are the same in the Python, JavaScript and Ruby packages; the canonical list is [`spec/entities.json`](https://github.com/jeslor/prompt_sanitizer/blob/main/spec/entities.json).
+The names are the same in the Python, JavaScript and Ruby packages; the canonical list is [`spec/entities.json`](https://github.com/jeslor/prompt-sanitizer/blob/main/spec/entities.json).
 
 | Detected by                  | Entities |
 | ---------------------------- | -------- |

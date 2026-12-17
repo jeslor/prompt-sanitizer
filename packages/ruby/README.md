@@ -259,7 +259,7 @@ sanitizer.sanitize("Assigned to EMP-004821")
 
 ## Entity types detected
 
-The names are the same in the Python, JavaScript and Ruby packages; the canonical list is [`spec/entities.json`](https://github.com/jeslor/prompt_sanitizer/blob/main/spec/entities.json).
+The names are the same in the Python, JavaScript and Ruby packages; the canonical list is [`spec/entities.json`](https://github.com/jeslor/prompt-sanitizer/blob/main/spec/entities.json).
 
 | Detected by                  | Entities |
 | ---------------------------- | -------- |

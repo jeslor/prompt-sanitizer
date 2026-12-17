@@ -10,7 +10,6 @@
     "redaction",
     "anonymization",
     "guardrails",
-    "prompt-injection",
     "data-leakage",
     "llmops",
     "rag",
@@ -140,6 +139,6 @@
     "vitest": "^2.0.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22"
   }
 }

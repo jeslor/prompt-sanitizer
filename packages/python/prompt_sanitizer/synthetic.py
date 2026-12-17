@@ -11,7 +11,7 @@ to the same fake value (determinism).
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Optional, Protocol
+from typing import Protocol
 
 from .entities import EntityType
 
@@ -68,8 +68,8 @@ class SyntheticEngine:
         self,
         entity_type: EntityType,
         original: str = "",
-        counters: Optional[CounterSource] = None,
-        label: Optional[str] = None,
+        counters: CounterSource | None = None,
+        label: str | None = None,
     ) -> str:
         """
         Return a fake value for *entity_type*.
@@ -87,8 +87,8 @@ class SyntheticEngine:
     def placeholder(
         self,
         entity_type: EntityType,
-        counters: Optional[CounterSource] = None,
-        label: Optional[str] = None,
+        counters: CounterSource | None = None,
+        label: str | None = None,
     ) -> str:
         """Return a numbered placeholder token regardless of Faker availability."""
         return self._placeholder(entity_type, counters, label=label)
@@ -96,7 +96,7 @@ class SyntheticEngine:
     # ── Faker-backed generation ───────────────────────────────────────────────
 
     def _faker_value(
-        self, entity_type: EntityType, original: str, counters: Optional[CounterSource] = None
+        self, entity_type: EntityType, original: str, counters: CounterSource | None = None
     ) -> str:
         f = self._fake
         assert f is not None
@@ -110,13 +110,21 @@ class SyntheticEngine:
                 return f.phone_number()
             case EntityType.SSN:
                 # Structurally valid but fake SSN (area 666 and 900+ are never issued)
-                return f"{f.random_int(100, 665):03d}-{f.random_int(10, 99):02d}-{f.random_int(1000, 9999):04d}"
+                area, group, serial = (
+                    f.random_int(100, 665), f.random_int(10, 99), f.random_int(1000, 9999)
+                )
+                return f"{area:03d}-{group:02d}-{serial:04d}"
             case EntityType.CREDIT_CARD:
                 return _fake_luhn_card(f)
             case EntityType.IBAN:
-                return f"GB{f.random_int(10,99):02d}MOCK{f.random_int(10000000, 99999999):08d}{f.random_int(100000000000, 999999999999):012d}"
+                check = f.random_int(10, 99)
+                sort_code = f.random_int(10000000, 99999999)
+                account = f.random_int(100000000000, 999999999999)
+                return f"GB{check:02d}MOCK{sort_code:08d}{account:012d}"
             case EntityType.IP_ADDRESS:
-                return f"{f.random_int(1,254)}.{f.random_int(0,255)}.{f.random_int(0,255)}.{f.random_int(1,254)}"
+                octets = (f.random_int(1, 254), f.random_int(0, 255),
+                          f.random_int(0, 255), f.random_int(1, 254))
+                return ".".join(str(o) for o in octets)
             case EntityType.MAC_ADDRESS:
                 return ":".join(f"{f.random_int(0,255):02x}" for _ in range(6))
             case EntityType.URL:
@@ -148,8 +156,8 @@ class SyntheticEngine:
     def _placeholder(
         self,
         entity_type: EntityType,
-        counters: Optional[CounterSource] = None,
-        label: Optional[str] = None,
+        counters: CounterSource | None = None,
+        label: str | None = None,
     ) -> str:
         name = label or entity_type.value
         if counters is not None:

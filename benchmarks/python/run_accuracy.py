@@ -180,50 +180,29 @@ def print_results(tool_name: str, stats: dict[str, CategoryStats]) -> None:
 # prompt-sanitizer runner
 # ---------------------------------------------------------------------------
 
+def _run_ps(samples: list[dict], mode_name: str) -> tuple[list[list[dict]], float]:
+    sys.path.insert(0, str(Path(__file__).parent.parent.parent / "packages" / "python"))
+    from prompt_sanitizer import Mode, Sanitizer  # type: ignore
+
+    s = Sanitizer(mode=Mode(mode_name), on_detect="warn")
+    s.sanitize("warm-up")  # exclude one-off setup (and model load in SMART) from timing
+    start = time.perf_counter()
+    results = []
+    for sample in samples:
+        r = s.sanitize(sample["text"])
+        results.append([{"type": e.entity_type.value, "value": e.original} for e in r.entities])
+    elapsed_ms = (time.perf_counter() - start) * 1000
+    return results, elapsed_ms / len(samples)
+
+
 def run_prompt_sanitizer(samples: list[dict]) -> tuple[list[list[dict]], float]:
     """Run prompt-sanitizer FAST mode. Returns (detections_per_sample, avg_ms)."""
-    import asyncio
-    sys.path.insert(0, str(Path(__file__).parent.parent.parent / "packages" / "python"))
-    from prompt_sanitizer import Sanitizer, Mode  # type: ignore
-
-    s = Sanitizer(mode=Mode.FAST, on_detect="warn")
-
-    async def _run_all():
-        start = time.perf_counter()
-        results = []
-        for sample in samples:
-            r = await s.sanitize(sample["text"])
-            results.append([
-                {"type": e.entity_type.value, "value": e.original}
-                for e in r.entities
-            ])
-        elapsed_ms = (time.perf_counter() - start) * 1000
-        return results, elapsed_ms / len(samples)
-
-    return asyncio.run(_run_all())
+    return _run_ps(samples, "fast")
 
 
 def run_prompt_sanitizer_smart(samples: list[dict]) -> tuple[list[list[dict]], float]:
     """Run prompt-sanitizer SMART mode (NER enabled)."""
-    import asyncio
-    sys.path.insert(0, str(Path(__file__).parent.parent.parent / "packages" / "python"))
-    from prompt_sanitizer import Sanitizer, Mode  # type: ignore
-
-    s = Sanitizer(mode=Mode.SMART, on_detect="warn")
-
-    async def _run_all():
-        start = time.perf_counter()
-        results = []
-        for sample in samples:
-            r = await s.sanitize(sample["text"])
-            results.append([
-                {"type": e.entity_type.value, "value": e.original}
-                for e in r.entities
-            ])
-        elapsed_ms = (time.perf_counter() - start) * 1000
-        return results, elapsed_ms / len(samples)
-
-    return asyncio.run(_run_all())
+    return _run_ps(samples, "smart")
 
 
 # ---------------------------------------------------------------------------

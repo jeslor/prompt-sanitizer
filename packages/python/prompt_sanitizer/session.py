@@ -33,7 +33,7 @@ mapping later — e.g. after a process restart — by ``session_id``::
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from .exceptions import VaultStoreError
 from .vault import Vault
@@ -66,9 +66,9 @@ class Session:
 
     def __init__(
         self,
-        sanitizer: "Sanitizer",
+        sanitizer: Sanitizer,
         session_id: str | None = None,
-        store: Optional[BaseVaultStore] = None,
+        store: BaseVaultStore | None = None,
         auto_persist: bool = False,
     ) -> None:
         self._sanitizer = sanitizer
@@ -100,7 +100,7 @@ class Session:
             self.persist()
         return result.text
 
-    def anonymize_with_result(self, text: str) -> "SanitizeResult":
+    def anonymize_with_result(self, text: str) -> SanitizeResult:
         """Like :meth:`anonymize` but returns the full :class:`SanitizeResult`."""
         result = self._sanitizer._run(text, self._vault, session_id=self.session_id)
         if self._auto_persist:
@@ -161,7 +161,7 @@ class Session:
 
     # ── Context manager ──────────────────────────────────────────────────────
 
-    def __enter__(self) -> "Session":
+    def __enter__(self) -> Session:
         return self
 
     def __exit__(self, *_) -> None:

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from .entities import EntityType
 from .result import DetectedEntity
 
 

@@ -35,7 +35,8 @@ Requires::
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Sequence
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from ..sanitizer import Sanitizer
@@ -73,10 +74,6 @@ def _sanitize_body(body: dict, session: Any) -> dict:
     return body
 
 
-# We need Any for type hints below since starlette may not be installed
-from typing import Any
-
-
 class SanitizerMiddleware:
     """
     ASGI middleware that sanitizes request bodies containing PII.
@@ -101,7 +98,7 @@ class SanitizerMiddleware:
     def __init__(
         self,
         app: Any,
-        sanitizer: "Sanitizer",
+        sanitizer: Sanitizer,
         routes: Sequence[str] | None = None,
         restore_response: bool = False,
     ) -> None:

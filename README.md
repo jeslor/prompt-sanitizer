@@ -4,11 +4,13 @@
 
 # prompt sanitizer
 
-[![Python >=3.10](https://img.shields.io/badge/python-%E2%89%A53.10-3776AB?logo=python&logoColor=white)](packages/python/)
-[![Node >=18](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](packages/javascript/)
-[![Ruby >=3.1](https://img.shields.io/badge/ruby-%E2%89%A53.1-CC342D?logo=ruby&logoColor=white)](packages/ruby/)
+[![Python >=3.11](https://img.shields.io/badge/python-%E2%89%A53.11-3776AB?logo=python&logoColor=white)](packages/python/)
+[![Node >=22](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js&logoColor=white)](packages/javascript/)
+[![Ruby >=3.3](https://img.shields.io/badge/ruby-%E2%89%A53.3-CC342D?logo=ruby&logoColor=white)](packages/ruby/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](#license)
-[![Tests: 443 passing](https://img.shields.io/badge/tests-443%20passing-brightgreen)](#quality--benchmarks)
+[![Python CI](https://github.com/jeslor/prompt-sanitizer/actions/workflows/python-publish.yml/badge.svg)](https://github.com/jeslor/prompt-sanitizer/actions/workflows/python-publish.yml)
+[![npm CI](https://github.com/jeslor/prompt-sanitizer/actions/workflows/publish-npm.yml/badge.svg)](https://github.com/jeslor/prompt-sanitizer/actions/workflows/publish-npm.yml)
+[![Ruby CI](https://github.com/jeslor/prompt-sanitizer/actions/workflows/ruby-publish.yml/badge.svg)](https://github.com/jeslor/prompt-sanitizer/actions/workflows/ruby-publish.yml)
 
 Privacy-first PII sanitization for LLM pipelines — **Python, TypeScript/JavaScript, and Ruby from one monorepo**.
 
@@ -26,7 +28,7 @@ Privacy-first PII sanitization for LLM pipelines — **Python, TypeScript/JavaSc
 - 🔐 **Secrets coverage built in** — OpenAI, Anthropic, GitHub, AWS, JWT, DB URLs, private keys, and more
 - 🧾 **Tamper-evident audit logging** — hashed event records with in-memory and SQLite backends
 - 🔌 **Framework integrations** — OpenAI SDK, LangChain, LlamaIndex, FastAPI, Django, Vercel AI SDK, Express, Next.js, Rails/Rack, ActionController, ActiveJob
-- 🔄 **Three runtimes** — same mental model and API shape in Python, TypeScript, and Ruby
+- 🔄 **Three runtimes, one spec** — Python, TypeScript and Ruby share entity names, patterns and conformance tests ([`spec/`](spec/))
 
 ---
 
@@ -48,24 +50,13 @@ Privacy-first PII sanitization for LLM pipelines — **Python, TypeScript/JavaSc
 
 ## Benchmark snapshot
 
-Source: [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)
+FAST mode on the 47-sample corpus in [`benchmarks/corpus/`](benchmarks/corpus/), measured with `benchmarks/python/run_accuracy.py` (Python 3.14, Apple silicon):
 
-| Tool                       | Regex F1 | Person recall | Latency (medium, FAST) | API key recall |
-| -------------------------- | -------- | ------------- | ---------------------- | -------------- |
-| **prompt sanitizer FAST**  | ~93%     | 0%            | **0.3 ms**             | **100%**       |
-| **prompt sanitizer SMART** | ~93%     | **~88%**      | 3–4 ms                 | **100%**       |
-| Presidio                   | ~82%     | ~80%          | 15 ms                  | 0%             |
-| LLM Guard                  | ~82%     | ~85%          | 150–500 ms             | 0%             |
-| OpenRedaction (JS)         | ~78%     | 0%            | 0.5 ms                 | 60%            |
+| Mode                      | Precision | Recall | F1    | Time per call |
+| ------------------------- | --------- | ------ | ----- | ------------- |
+| **prompt sanitizer FAST** | 100%      | 83%    | 90.5% | 0.05 ms       |
 
-### Key takeaways
-
-- **FAST mode** is built for throughput: pure in-process detection, no model downloads, sub-ms median latency.
-- **SMART mode** closes the NER gap without giving up local execution.
-- **Secrets detection is not bolted on** — API keys and tokens are first-class detection targets, not an afterthought.
-- **No competing tool in the benchmark combines** dual runtime + local NER + bidirectional vault + synthetic replacement + audit log.
-
-> Benchmark numbers are warmup-excluded and environment-dependent. Re-run locally for your hardware and workload.
+All but one of the misses are personal names, which need the NER model in SMART or FULL mode; the other is a corpus label (an AWS key labelled `API_KEY`). The corpus is small. A larger benchmark — including SMART mode and comparisons with Presidio, LLM Guard and current open PII models — is being rebuilt; earlier comparison runs are in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) and predate the 1.2 detection changes.
 
 ---
 
@@ -110,9 +101,9 @@ gem "faker"
 
 ### Runtime requirements
 
-- **Python:** `>=3.10`
-- **Node.js:** `>=18`
-- **Ruby:** `>=3.1` (`>=3.3` for NER backends)
+- **Python:** `>=3.11`
+- **Node.js:** `>=22`
+- **Ruby:** `>=3.3`
 
 ---
 
@@ -258,12 +249,12 @@ const safeGenerateText = wrapGenerate(sanitizer, generateText);
 const safeStreamText = wrapStream(sanitizer, streamText);
 
 const { text } = await safeGenerateText({
-  model: openai("gpt-4o"),
+  model: openai("gpt-5.5"),
   prompt: "My email is alice@example.com. Summarize this request.",
 });
 
 const result = await safeStreamText({
-  model: openai("gpt-4o"),
+  model: openai("gpt-5.5"),
   prompt: "Call Alice at 415-867-5309 tomorrow.",
 });
 ```
@@ -367,7 +358,6 @@ end
 
 ---
 
-````
 
 ---
 
@@ -394,7 +384,7 @@ Input:        "Email Alice at alice@example.com"
 Anonymized:   "Email [PERSON_1] at [EMAIL_1]"
 LLM output:   "I've drafted a reply to [PERSON_1] at [EMAIL_1]"
 Deanonymized: "I've drafted a reply to Alice at alice@example.com"
-````
+```
 
 ### Surviving process restarts (persisted sessions)
 
@@ -528,12 +518,9 @@ A lot of redaction libraries stop at “find a regex, replace with `[REDACTED]`�
 
 This repo includes both correctness tests and reproducible benchmarks.
 
-### Test status
+### Tests
 
-- **Python:** `118 passed`
-- **JavaScript / TypeScript:** `137 passed`
-- **Ruby:** `188 passed`
-- **Total:** `443 passed`
+Each package has its own test suite, and all three run the shared conformance cases in [`spec/conformance.json`](spec/conformance.json). CI runs them on every push and pull request (see the badges above).
 
 ### Benchmark assets
 
@@ -541,7 +528,7 @@ This repo includes both correctness tests and reproducible benchmarks.
 - [`benchmarks/python/`](benchmarks/python/) — Python accuracy + latency runners
 - [`benchmarks/javascript/`](benchmarks/javascript/) — JS accuracy + latency runners
 - [`benchmarks/ruby/`](benchmarks/ruby/) — Ruby accuracy + latency runners
-- [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) — published results
+- [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) — earlier results (predate the 1.2 detection changes)
 
 ### Benchmark methodology highlights
 
@@ -582,12 +569,13 @@ prompt-sanitizer/
 │   ├── python/           # Python package (ai-prompt-sanitizer on PyPI)
 │   ├── javascript/       # npm package (prompt-sanitizer on npm)
 │   └── ruby/             # Ruby gem (prompt-sanitizer on RubyGems)
-├── benchmarks/           # accuracy + latency benchmarks vs Presidio, LLM Guard, OpenRedaction
-│   ├── corpus/           # 47 labeled PII samples
-│   ├── python/
-│   ├── javascript/
-│   └── ruby/
-└── docs/                 # additional docs
+├── spec/                 # shared entity names, patterns and conformance cases
+├── scripts/              # generate-patterns.mjs: spec/patterns.json → each runtime
+└── benchmarks/           # accuracy + latency benchmarks vs Presidio, LLM Guard, OpenRedaction
+    ├── corpus/           # 47 labeled PII samples
+    ├── python/
+    ├── javascript/
+    └── ruby/
 ```
 
 ---
@@ -624,7 +612,7 @@ Presidio is a strong project and a good fit for **Python-only** stacks that want
 - it does **not** ship with the same built-in API key / secret coverage used here
 - it does **not** provide the same bidirectional session vault workflow out of the box
 - it is **Python-centric**, while prompt sanitizer ships matching JS/TS and Ruby runtimes
-- its steady-state latency in the included benchmark is materially higher than FAST mode
+- it runs a spaCy NER model on every call, while FAST mode needs no model at all
 
 If you already use Presidio for broader DLP workflows, prompt sanitizer can still complement it as a fast prompt-boundary sanitizer.
 
@@ -632,16 +620,15 @@ If you already use Presidio for broader DLP workflows, prompt sanitizer can stil
 
 LLM Guard is useful when you want a broader LLM policy/security layer, especially in Python. But for prompt sanitization specifically:
 
-- it is far slower in the benchmarked setup
-- secrets/API keys are not a first-class strength in the published results here
-- it does not focus on reversible vault-based anonymize/deanonymize sessions
-- it is not designed around a dual-runtime Python + JS developer experience
+- its PII scanner runs a transformer model on every call, while FAST mode needs no model at all
+- it does not focus on reversible vault-based anonymize/deanonymize sessions across multi-turn conversations
+- it is Python-only, while prompt sanitizer ships matching JS/TS and Ruby runtimes
 
 Use LLM Guard when you need its guardrail surface area. Use prompt sanitizer when you need **fast, local, reversible PII sanitization**.
 
 ### Does the gem work without Rails?
 
-Yes. The Ruby gem is Rack-compatible and works in any Ruby >= 3.1 environment. Rails integrations (Railtie, middleware, ActionController/ActiveJob concerns, install generator) auto-load only when Rails is present.
+Yes. The Ruby gem is Rack-compatible and works in any Ruby >= 3.3 environment. Rails integrations (Railtie, middleware, ActionController/ActiveJob concerns, install generator) auto-load only when Rails is present.
 
 ### Is FAST mode enough for production?
 

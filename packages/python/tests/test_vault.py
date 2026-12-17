@@ -1,8 +1,6 @@
 """Tests for the bidirectional Vault."""
 import threading
 
-import pytest
-
 from prompt_sanitizer.vault import Vault
 
 
