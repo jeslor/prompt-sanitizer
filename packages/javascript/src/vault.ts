@@ -97,19 +97,28 @@ export class Vault {
    * Restore all known replacement tokens in ``text`` back to their originals.
    *
    * Uses longest-first ordering to avoid replacing substrings of longer tokens.
+   *
+   * `transform`, if given, is applied to each original before insertion —
+   * e.g. {@link jsonStringEscape} when restoring inside a JSON document such
+   * as tool-call arguments.
    */
-  restore(text: string): string {
+  restore(text: string, transform?: (original: string) => string): string {
     const replacements = [...this._rev.keys()].sort(
       (a, b) => b.length - a.length
     );
     let result = text;
     for (const token of replacements) {
       const original = this._rev.get(token);
-      if (original !== undefined) {
-        result = result.split(token).join(original);
+      if (original !== undefined && result.includes(token)) {
+        result = result.split(token).join(transform ? transform(original) : original);
       }
     }
     return result;
+  }
+
+  /** All replacement tokens/values currently stored. */
+  replacements(): string[] {
+    return [...this._rev.keys()];
   }
 
   /** Number of original→replacement mappings stored. */

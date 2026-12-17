@@ -126,6 +126,11 @@ export class Session {
     this._vault.clear();
   }
 
+  /** Direct access to the underlying vault (read-only recommended). */
+  get vault(): Vault {
+    return this._vault;
+  }
+
   /** Number of PII values currently stored in the session vault. */
   get size(): number {
     return this._vault.size;

@@ -184,3 +184,115 @@ describe("wrapStream", () => {
     expect(text).toBe("The answer is 42.");
   });
 });
+
+// ── AI SDK v5–v7 shapes ───────────────────────────────────────────────────────
+
+describe("Vercel AI SDK v5+ shapes", () => {
+  const EMAIL = "alice@corp.example";
+  async function* parts<T>(items: T[]) {
+    for (const i of items) yield i;
+  }
+
+  /** Mimics the SDK: fields are prototype getters, so `{...result}` loses them. */
+  class FakeStreamResult {
+    constructor(private readonly _text: string) {}
+    private _chunks() {
+      return this._text.match(/.{1,3}/gs) ?? [];
+    }
+    get stream() {
+      return parts([
+        { type: "text-start", id: "t1" },
+        ...this._chunks().map((text) => ({ type: "text-delta", id: "t1", text })),
+        { type: "text-end", id: "t1" },
+        { type: "finish" },
+      ]);
+    }
+    get fullStream() {
+      return this.stream;
+    }
+    get textStream() {
+      return parts(this._chunks());
+    }
+    get text() {
+      return Promise.resolve(this._text);
+    }
+    toUIMessageStreamResponse() {
+      return "untouched";
+    }
+  }
+
+  const sentText = (params: any) => params.prompt as string;
+
+  it("restores `stream`, `textStream` and `text` on a getter-based result", async () => {
+    const s = new Sanitizer();
+    const safe = wrapStream(s, (params: any) => new FakeStreamResult(`Writing to ${sentText(params).split(" ").at(-1)} now`));
+    const result: any = await safe({ prompt: `Email ${EMAIL}` });
+
+    let fromStream = "";
+    for await (const p of result.stream) if (p.type === "text-delta") fromStream += p.text;
+    let fromText = "";
+    for await (const t of result.textStream) fromText += t;
+
+    expect(fromStream).toBe(`Writing to ${EMAIL} now`);
+    expect(fromText).toBe(`Writing to ${EMAIL} now`);
+    expect(await result.text).toBe(`Writing to ${EMAIL} now`);
+    expect(result.toUIMessageStreamResponse()).toBe("untouched");
+  });
+
+  it("toTextStreamResponse() streams restored text", async () => {
+    const s = new Sanitizer();
+    const safe = wrapStream(s, (params: any) => new FakeStreamResult(`Hi ${sentText(params).split(" ").at(-1)}`));
+    const result: any = await safe({ prompt: `Email ${EMAIL}` });
+    const res: Response = result.toTextStreamResponse();
+    expect(res.headers.get("content-type")).toContain("text/plain");
+    expect(await res.text()).toBe(`Hi ${EMAIL}`);
+  });
+
+  it("tool execute receives real values; its output is anonymized for the model", async () => {
+    const s = new Sanitizer();
+    let toolSaw: unknown;
+    let modelSawResult: unknown;
+    const generate = async (params: any) => {
+      const token = (params.prompt as string).split(" ").at(-1);
+      // the model calls the tool with the placeholder it was given
+      modelSawResult = await params.tools.lookup.execute({ email: token }, {});
+      return { text: `Found ${token}`, toolCalls: [{ type: "tool-call", toolName: "lookup", input: { email: token } }] };
+    };
+    const safe = wrapGenerate(s, generate);
+    const result: any = await safe({
+      prompt: `Look up ${EMAIL}`,
+      tools: {
+        lookup: {
+          description: "find a user",
+          execute: async (input: { email: string }) => {
+            toolSaw = input;
+            return { owner: input.email, ssn: "234-56-7890" };
+          },
+        },
+      },
+    });
+    expect(toolSaw).toEqual({ email: EMAIL });
+    expect(JSON.stringify(modelSawResult)).not.toContain(EMAIL);
+    expect(JSON.stringify(modelSawResult)).not.toContain("234-56-7890");
+    expect(result.text).toBe(`Found ${EMAIL}`);
+    expect(result.toolCalls[0].input).toEqual({ email: EMAIL });
+  });
+
+  it("anonymizes tool-call input and tool-result output in message history", async () => {
+    const s = new Sanitizer();
+    let sent: any;
+    const safe = wrapGenerate(s, async (params: any) => {
+      sent = params.messages;
+      return { text: "ok" };
+    });
+    await safe({
+      messages: [
+        { role: "assistant", content: [{ type: "tool-call", toolCallId: "1", toolName: "lookup", input: { email: EMAIL } }] },
+        { role: "tool", content: [{ type: "tool-result", toolCallId: "1", toolName: "lookup", output: { type: "json", value: { ssn: "234-56-7890" } } }] },
+      ] as any,
+    });
+    expect(JSON.stringify(sent)).not.toContain(EMAIL);
+    expect(JSON.stringify(sent)).not.toContain("234-56-7890");
+    expect(sent[1].content[0].output.type).toBe("json");
+  });
+});

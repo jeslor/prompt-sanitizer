@@ -24,6 +24,12 @@ export type { SanitizerOptions, OnDetect, AddEntityOptions } from "./sanitizer.j
 export { Session } from "./session.js";
 export type { SessionStoreOptions } from "./session.js";
 export { Vault } from "./vault.js";
+export {
+  StreamDeanonymizer,
+  jsonStringEscape,
+  anonymizeDeep,
+  deanonymizeDeep,
+} from "./streaming.js";
 export type { VaultData } from "./vault.js";
 export {
   InMemoryVaultStore,

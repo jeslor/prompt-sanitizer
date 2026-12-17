@@ -61,6 +61,7 @@ console.log(result.score); // 0.0 - 1.0
 
 ```txt
 .
+./integrations/openai
 ./integrations/vercel-ai
 ./integrations/express
 ./integrations/nextjs
@@ -231,37 +232,72 @@ console.log(audit.export({ format: "csv", since: "1h" }));
 
 Recorded fields include timestamp, entity type, confidence, detection layer, redaction method, hashed value fingerprint, and optional session ID.
 
-## Streaming with Vercel AI
+## Vercel AI SDK
 
-```ts
-import {
-  wrapGenerate,
-  wrapStream,
-} from "prompt-sanitizer/integrations/vercel-ai";
-```
-
-Full streaming example:
+Works with AI SDK v4 through v7.
 
 ```ts
 import { openai } from "@ai-sdk/openai";
-import { streamText } from "ai";
-import { Mode, Sanitizer } from "prompt-sanitizer";
-import { wrapStream } from "prompt-sanitizer/integrations/vercel-ai";
-const sanitizer = new Sanitizer({ mode: Mode.FAST });
+import { generateText, streamText, tool } from "ai";
+import { Sanitizer } from "prompt-sanitizer";
+import { wrapGenerate, wrapStream } from "prompt-sanitizer/integrations/vercel-ai";
+
+const sanitizer = new Sanitizer();
 const safeStreamText = wrapStream(sanitizer, streamText);
+
 const result = await safeStreamText({
-  model: openai("gpt-4o-mini"),
-  system: "Be concise.",
+  model: openai("gpt-5.5"),
   prompt: "Email Alice at alice@example.com and summarize the request.",
 });
-let fullText = "";
-for await (const chunk of result.fullStream) {
-  if (chunk.type === "text-delta") fullText += chunk.textDelta ?? "";
-}
-console.log(fullText);
+for await (const text of result.textStream) process.stdout.write(text);
+// or: result.stream, await result.text, result.toTextStreamResponse()
 ```
 
-The wrapper sanitizes `prompt`, `system`, and `messages`, then deanonymizes streamed `text-delta` chunks, including tokens split across chunk boundaries.
+What gets sanitized and restored:
+
+- **In:** `prompt`, `system`, `messages` — including tool-call inputs and
+  tool results already in the history.
+- **Tools:** each tool's `execute` receives the **real** values (the model's
+  placeholders are restored first), and its output is anonymized before it
+  goes back to the model.
+- **Out:** `text`, `toolCalls`, `toolResults`, and for streams `stream` /
+  `fullStream`, `textStream` and `toTextStreamResponse()`. Values split across
+  stream chunks are restored correctly.
+- **Not restored:** UI-message helpers such as `toUIMessageStreamResponse()`
+  pass through and show placeholders; build UI responses from `result.stream`.
+
+Pass `{ session }` as the third argument to share one vault across turns.
+
+## OpenAI SDK
+
+```ts
+import OpenAI from "openai";
+import { Sanitizer } from "prompt-sanitizer";
+import { wrap } from "prompt-sanitizer/integrations/openai";
+
+const client = wrap(new OpenAI(), new Sanitizer());
+const res = await client.chat.completions.create({
+  model: "gpt-5.5",
+  messages: [{ role: "user", content: "Email alice@example.com about the refund" }],
+  tools,
+});
+// res.choices[0].message.content and tool_calls[].function.arguments
+// contain the real email; OpenAI only saw a placeholder.
+```
+
+Covers message content, tool-call arguments (both directions, kept valid
+JSON) and tool results, with or without `stream: true`. Pass
+`wrap(client, sanitizer, { session })` for multi-turn conversations.
+
+## Streams from any other SDK
+
+```ts
+import { StreamDeanonymizer } from "prompt-sanitizer";
+
+const restorer = new StreamDeanonymizer(session);
+for await (const piece of myStream) process.stdout.write(restorer.feed(piece));
+process.stdout.write(restorer.flush());
+```
 
 ## Express.js
 
