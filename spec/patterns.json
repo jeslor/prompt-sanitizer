@@ -1,0 +1,439 @@
+{
+  "$comment": "Built-in detection patterns shared by every runtime. Edit here, then run `node scripts/generate-patterns.mjs` to regenerate the per-runtime tables. Patterns must stay in the portable regex subset described in spec/README.md.",
+  "version": 1,
+  "patterns": [
+    {
+      "id": "email",
+      "layer": "regex",
+      "entity": "EMAIL",
+      "pattern": "(?<![A-Za-z0-9._%+\\-])[A-Za-z0-9._%+\\-]{1,64}@[A-Za-z0-9\\-]{1,63}(?:\\.[A-Za-z0-9\\-]{1,63})*\\.[A-Za-z]{2,}(?![A-Za-z0-9_%+\\-@])",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "Email address"
+    },
+    {
+      "id": "phone_us",
+      "layer": "regex",
+      "entity": "PHONE",
+      "pattern": "(?<!\\d)(?:\\+?1[\\s.\\-]?)?(?:\\([2-9]\\d{2}\\)|[2-9]\\d{2})[\\s.\\-]?\\d{3}[\\s.\\-]?\\d{4}(?!\\d)",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.85,
+      "description": "North American phone number"
+    },
+    {
+      "id": "phone_e164",
+      "layer": "regex",
+      "entity": "PHONE",
+      "pattern": "(?<![\\d+])\\+[1-9]\\d{6,14}(?!\\d)",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.8,
+      "description": "International phone, compact E.164"
+    },
+    {
+      "id": "phone_intl",
+      "layer": "regex",
+      "entity": "PHONE",
+      "pattern": "(?<![\\d+])\\+[1-9]\\d{0,3}(?:[\\s.\\-]\\d{2,4}){2,4}(?!\\d)",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.78,
+      "description": "International phone, spaced or dashed"
+    },
+    {
+      "id": "ssn",
+      "layer": "regex",
+      "entity": "SSN",
+      "pattern": "(?<!\\d)(?!000|666|9\\d{2})\\d{3}[\\s\\-](?!00)\\d{2}[\\s\\-](?!0000)\\d{4}(?!\\d)",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.95,
+      "description": "US Social Security number (formatted)"
+    },
+    {
+      "id": "credit_card",
+      "layer": "regex",
+      "entity": "CREDIT_CARD",
+      "pattern": "(?<!\\d)(?:4\\d{3}|5[1-5]\\d{2}|2[2-7]\\d{2}|6(?:011|5\\d{2})|3(?:0[0-5]|[68]\\d)\\d|35\\d{2})[\\s\\-]?\\d{4}[\\s\\-]?\\d{4}[\\s\\-]?\\d{1,4}(?:[\\s\\-]?\\d{3})?(?!\\d)",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.95,
+      "validator": "luhn",
+      "description": "Visa, Mastercard, Discover, Diners, JCB (Luhn-checked)"
+    },
+    {
+      "id": "credit_card_amex",
+      "layer": "regex",
+      "entity": "CREDIT_CARD",
+      "pattern": "(?<!\\d)3[47]\\d{2}[\\s\\-]?\\d{6}[\\s\\-]?\\d{5}(?!\\d)",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.95,
+      "validator": "luhn",
+      "description": "American Express (Luhn-checked)"
+    },
+    {
+      "id": "iban",
+      "layer": "regex",
+      "entity": "IBAN",
+      "pattern": "(?<![A-Za-z0-9])[A-Z]{2}\\d{2}(?:\\s?[A-Z0-9]{4}){2,7}\\s?[A-Z0-9]{1,4}(?![A-Za-z0-9])",
+      "flags": "i",
+      "group": 0,
+      "confidence": 0.92,
+      "validator": "iban",
+      "description": "IBAN (mod-97 checked)"
+    },
+    {
+      "id": "ipv4",
+      "layer": "regex",
+      "entity": "IP_ADDRESS",
+      "pattern": "(?<![\\d.])(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(?![\\d.]*\\d)",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.9,
+      "description": "IPv4 address"
+    },
+    {
+      "id": "ipv6",
+      "layer": "regex",
+      "entity": "IP_ADDRESS",
+      "pattern": "(?<![:\\w])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}:|(?:[0-9a-f]{1,4}:){1,6}:[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,5}(?::[0-9a-f]{1,4}){1,2}|(?:[0-9a-f]{1,4}:){1,4}(?::[0-9a-f]{1,4}){1,3}|::(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4}|[0-9a-f]{1,4}::(?:[0-9a-f]{1,4}:){0,4}[0-9a-f]{1,4}|::ffff(?::0{1,4})?:(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d))(?![:\\w])",
+      "flags": "i",
+      "group": 0,
+      "confidence": 0.9,
+      "description": "IPv6 address (full and compressed)"
+    },
+    {
+      "id": "mac",
+      "layer": "regex",
+      "entity": "MAC_ADDRESS",
+      "pattern": "(?<![:\\w\\-])(?:[0-9a-f]{2}[:\\-]){5}[0-9a-f]{2}(?![:\\w\\-])",
+      "flags": "i",
+      "group": 0,
+      "confidence": 0.9,
+      "description": "MAC address"
+    },
+    {
+      "id": "url",
+      "layer": "regex",
+      "entity": "URL",
+      "pattern": "https?://[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+,;=%]+(?<![.,;:!?'\")\\]])",
+      "flags": "i",
+      "group": 0,
+      "confidence": 0.85,
+      "description": "http(s) URL, without trailing punctuation"
+    },
+    {
+      "id": "bitcoin",
+      "layer": "regex",
+      "entity": "CRYPTO_ADDRESS",
+      "pattern": "(?<![A-Za-z0-9])(?:[13][a-km-zA-HJ-NP-Z1-9]{25,34}|bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{6,87})(?![A-Za-z0-9])",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.88,
+      "description": "Bitcoin address (base58 or bech32)"
+    },
+    {
+      "id": "ethereum",
+      "layer": "regex",
+      "entity": "CRYPTO_ADDRESS",
+      "pattern": "(?<![A-Za-z0-9])0x[0-9a-fA-F]{40}(?![A-Za-z0-9])",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.92,
+      "description": "Ethereum address"
+    },
+    {
+      "id": "date_of_birth",
+      "layer": "regex",
+      "entity": "DATE_OF_BIRTH",
+      "pattern": "(?<![A-Za-z])(?:DOB|D\\.O\\.B\\.?|date\\s+of\\s+birth|birth\\s*date|birthday|born(?:\\s+on)?)\\s*[:\\-]?\\s*((?:\\d{1,2}[/\\-.]\\d{1,2}[/\\-.]\\d{2,4}|\\d{4}[/\\-.]\\d{1,2}[/\\-.]\\d{1,2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?\\s+\\d{4}))(?!\\d)",
+      "flags": "i",
+      "group": 1,
+      "confidence": 0.9,
+      "description": "A date introduced by DOB / date of birth / born"
+    },
+    {
+      "id": "passport",
+      "layer": "regex",
+      "entity": "PASSPORT",
+      "pattern": "(?<![A-Za-z])passport(?:\\s*(?:no\\.?|number|num|#))?\\s*[:#]?\\s*((?=[A-Z0-9]*\\d)[A-Z0-9]{6,9})(?![A-Z0-9])",
+      "flags": "i",
+      "group": 1,
+      "confidence": 0.85,
+      "description": "A passport number introduced by 'passport'"
+    },
+    {
+      "id": "zip_code_labelled",
+      "layer": "regex",
+      "entity": "ZIP_CODE",
+      "pattern": "(?<![A-Za-z])(?:zip(?:\\s*code)?|postal\\s*code)\\s*[:#]?\\s*(\\d{5}(?:-\\d{4})?)(?!\\d)",
+      "flags": "i",
+      "group": 1,
+      "confidence": 0.85,
+      "description": "A US ZIP code introduced by 'zip' / 'postal code'"
+    },
+    {
+      "id": "zip_code_state",
+      "layer": "regex",
+      "entity": "ZIP_CODE",
+      "pattern": "(?<![A-Za-z])(?:AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY),?\\s+(\\d{5}(?:-\\d{4})?)(?!\\d)",
+      "flags": "",
+      "group": 1,
+      "confidence": 0.8,
+      "description": "A US ZIP code after a state abbreviation (CA 94105)"
+    },
+    {
+      "id": "private_key",
+      "layer": "secrets",
+      "entity": "PRIVATE_KEY",
+      "pattern": "-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----(?:[\\s\\S]{0,20000}?-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----|(?:\\r?\\n[A-Za-z0-9+/=]{16,})*)",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "PEM private key: the whole block, or header plus body when truncated"
+    },
+    {
+      "id": "jwt",
+      "layer": "secrets",
+      "entity": "JWT",
+      "pattern": "(?<![A-Za-z0-9_\\-])eyJ[A-Za-z0-9_\\-]{10,}\\.eyJ[A-Za-z0-9_\\-]{10,}\\.[A-Za-z0-9_\\-]{10,}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "JSON Web Token"
+    },
+    {
+      "id": "bearer_token",
+      "layer": "secrets",
+      "entity": "BEARER_TOKEN",
+      "pattern": "(?<![A-Za-z])Bearer\\s+([A-Za-z0-9\\-_.~+/]{20,}=*)",
+      "flags": "i",
+      "group": 1,
+      "confidence": 0.92,
+      "description": "Token after 'Bearer'"
+    },
+    {
+      "id": "aws_access_key",
+      "layer": "secrets",
+      "entity": "AWS_ACCESS_KEY",
+      "pattern": "(?<![A-Z0-9])(?:A3T[A-Z0-9]|AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "AWS access key ID"
+    },
+    {
+      "id": "aws_secret_key",
+      "layer": "secrets",
+      "entity": "AWS_SECRET_KEY",
+      "pattern": "(?:aws_?secret_?(?:access_?)?key|secret_?access_?key)[\"']?(?:\\s*[=:]\\s*|\\s+)[\"']?([A-Za-z0-9/+]{40})(?![A-Za-z0-9/+])",
+      "flags": "i",
+      "group": 1,
+      "confidence": 0.97,
+      "description": "AWS secret access key, next to its variable name"
+    },
+    {
+      "id": "anthropic_key",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_\\-])sk-ant-[A-Za-z0-9_\\-]{20,}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "Anthropic API key"
+    },
+    {
+      "id": "openai_key",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_\\-])sk-(?:proj-|svcacct-|admin-)?(?:(?=[A-Za-z_\\-]*\\d)[A-Za-z0-9_\\-]{20,}|[A-Za-z0-9]{32,})",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.97,
+      "description": "OpenAI-style sk- key: contains a digit, or is 32+ letters and digits (so hyphenated words such as sk-learn-... are not keys)"
+    },
+    {
+      "id": "github_token",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_])(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "GitHub token (classic PAT, OAuth, app, refresh)"
+    },
+    {
+      "id": "github_fine_grained",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_])github_pat_[A-Za-z0-9_]{60,}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "GitHub fine-grained PAT"
+    },
+    {
+      "id": "gitlab_token",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_])glpat-[A-Za-z0-9_\\-]{20,}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "GitLab personal access token"
+    },
+    {
+      "id": "slack_token",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_])xox[abeoprs]-[A-Za-z0-9\\-]{10,}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.98,
+      "description": "Slack token"
+    },
+    {
+      "id": "stripe_key",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_])(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{24,}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "Stripe secret, restricted or publishable key"
+    },
+    {
+      "id": "twilio_sid",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9])(?:AC|SK)[a-f0-9]{32}(?![A-Za-z0-9])",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.9,
+      "description": "Twilio account SID or API key SID"
+    },
+    {
+      "id": "twilio_auth_token",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?:twilio_)?auth_?token[\"']?(?:\\s*[=:]\\s*|\\s+)[\"']?([a-f0-9]{32})(?![A-Za-z0-9])",
+      "flags": "i",
+      "group": 1,
+      "confidence": 0.97,
+      "description": "Twilio auth token, next to its variable name"
+    },
+    {
+      "id": "google_api_key",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_])AIza[A-Za-z0-9_\\-]{35}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "Google API key"
+    },
+    {
+      "id": "sendgrid_key",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_])SG\\.[A-Za-z0-9_\\-]{22}\\.[A-Za-z0-9_\\-]{43}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "SendGrid API key"
+    },
+    {
+      "id": "mailchimp_key",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9])[a-f0-9]{32}-us\\d{1,2}(?![A-Za-z0-9])",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.9,
+      "description": "Mailchimp API key"
+    },
+    {
+      "id": "huggingface_token",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_])hf_[A-Za-z0-9]{30,}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.98,
+      "description": "Hugging Face token"
+    },
+    {
+      "id": "npm_token",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_])npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "npm access token"
+    },
+    {
+      "id": "groq_key",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_])gsk_[A-Za-z0-9]{40,}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.98,
+      "description": "Groq API key"
+    },
+    {
+      "id": "xai_key",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9_])xai-[A-Za-z0-9]{40,}",
+      "flags": "",
+      "group": 0,
+      "confidence": 0.98,
+      "description": "xAI API key"
+    },
+    {
+      "id": "db_connection",
+      "layer": "secrets",
+      "entity": "DB_CONNECTION",
+      "pattern": "(?<![A-Za-z])(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\\+srv)?|rediss?|mssql|sqlserver|oracle|clickhouse|cassandra|couchdb|neo4j|amqps?)://[^\\s'\"`<>]{8,}",
+      "flags": "i",
+      "group": 0,
+      "confidence": 0.99,
+      "description": "Database / broker connection string (0.99 so it outranks the email-shaped user:pass@host inside it)"
+    },
+    {
+      "id": "password_assignment",
+      "layer": "secrets",
+      "entity": "PASSWORD",
+      "pattern": "(?<![A-Za-z0-9])(?:password|passwd|passphrase)[\"']?\\s*[=:]\\s*[\"']([^\"'\\s]{4,})[\"']",
+      "flags": "i",
+      "group": 1,
+      "confidence": 0.85,
+      "description": "Quoted value assigned to password / passwd / passphrase"
+    },
+    {
+      "id": "password_env",
+      "layer": "secrets",
+      "entity": "PASSWORD",
+      "pattern": "(?<![A-Za-z0-9])[A-Z0-9_]*(?:PASSWORD|PASSWD|PASSPHRASE)=([^\\s\\\"'`]{4,})",
+      "flags": "",
+      "group": 1,
+      "confidence": 0.85,
+      "description": "Unquoted value in an env-style FOO_PASSWORD=value line"
+    },
+    {
+      "id": "generic_secret",
+      "layer": "secrets",
+      "entity": "API_KEY",
+      "pattern": "(?<![A-Za-z0-9])(?:secret[_\\-]?key|api[_\\-]?key|apikey|access[_\\-]?token|auth[_\\-]?token|refresh[_\\-]?token|private[_\\-]?key|client[_\\-]?secret|secret)[\"']?\\s*[=:]\\s*[\"']?([A-Za-z0-9_\\-.+/=]{16,})",
+      "flags": "i",
+      "group": 1,
+      "confidence": 0.8,
+      "description": "Value assigned to api_key / secret / access_token and friends"
+    }
+  ]
+}

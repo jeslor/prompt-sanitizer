@@ -49,10 +49,10 @@ describe("NerEngine", () => {
     expect(engine.modelId).toBe("custom/my-ner-model");
   });
 
-  it("detects PERSON_NAME from PER label", async () => {
+  it("detects PERSON from PER label", async () => {
     const engine = new NerEngine();
     const entities = await engine.detect("My name is John Smith at Acme Corp");
-    const person = entities.find((e) => e.entityType === EntityType.PERSON_NAME);
+    const person = entities.find((e) => e.entityType === EntityType.PERSON);
     expect(person).toBeDefined();
     expect(person?.value).toBe("John Smith");
     expect(person?.layer).toBe("ner");
@@ -87,7 +87,7 @@ describe("NerEngine", () => {
   it("returns consistent start/end offsets", async () => {
     const engine = new NerEngine();
     const entities = await engine.detect("My name is John Smith");
-    const person = entities.find((e) => e.entityType === EntityType.PERSON_NAME);
+    const person = entities.find((e) => e.entityType === EntityType.PERSON);
     expect(person?.start).toBe(11);
     expect(person?.end).toBe(21);
   });
@@ -137,17 +137,17 @@ describe("Sanitizer — Mode.SMART NER integration", () => {
   });
 
   it("sanitize() in SMART mode merges NER and regex results", async () => {
-    // Mock NER returns PERSON_NAME for "John Smith"
+    // Mock NER returns PERSON for "John Smith"
     mockPipeline.mockResolvedValueOnce([
       { entity_group: "PER", score: 0.98, word: "John Smith", start: 8, end: 18 },
     ]);
 
     const s = new Sanitizer({ mode: Mode.SMART });
-    // Email is detected by regex, PERSON_NAME by NER
+    // Email is detected by regex, PERSON by NER
     const result = await s.sanitize("Call me John Smith at john@example.com");
 
     const types = result.entities.map((e) => e.entityType);
-    expect(types).toContain(EntityType.PERSON_NAME);
+    expect(types).toContain(EntityType.PERSON);
     expect(types).toContain(EntityType.EMAIL);
     expect(result.text).not.toContain("John Smith");
     expect(result.text).not.toContain("john@example.com");

@@ -29,7 +29,8 @@ except ImportError:
     _HAS_FAKER = False
 
 
-#: Entity types that are never replaced with a Faker value.
+#: Entity types that are never replaced with a Faker value
+#: (``placeholderOnly`` in spec/entities.json).
 PLACEHOLDER_ONLY_TYPES: frozenset[EntityType] = frozenset({
     EntityType.API_KEY,
     EntityType.JWT,
@@ -38,6 +39,7 @@ PLACEHOLDER_ONLY_TYPES: frozenset[EntityType] = frozenset({
     EntityType.AWS_SECRET_KEY,
     EntityType.PRIVATE_KEY,
     EntityType.DB_CONNECTION,
+    EntityType.PASSWORD,
     EntityType.CUSTOM,
 })
 
@@ -107,8 +109,8 @@ class SyntheticEngine:
             case EntityType.PHONE:
                 return f.phone_number()
             case EntityType.SSN:
-                # Generate a structurally valid but fake SSN
-                return f"{f.random_int(100, 899):03d}-{f.random_int(10, 99):02d}-{f.random_int(1000, 9999):04d}"
+                # Structurally valid but fake SSN (area 666 and 900+ are never issued)
+                return f"{f.random_int(100, 665):03d}-{f.random_int(10, 99):02d}-{f.random_int(1000, 9999):04d}"
             case EntityType.CREDIT_CARD:
                 return _fake_luhn_card(f)
             case EntityType.IBAN:
@@ -121,6 +123,10 @@ class SyntheticEngine:
                 return f"https://{f.domain_name()}/{f.uri_path()}"
             case EntityType.ADDRESS:
                 return f.address().replace("\n", ", ")
+            case EntityType.LOCATION:
+                return f.city()
+            case EntityType.ORGANIZATION:
+                return f.company()
             case EntityType.ZIP_CODE:
                 return f.postcode()
             case EntityType.DATE:
@@ -163,10 +169,11 @@ def _fake_luhn_card(f: object) -> str:  # type: ignore[type-arg]
     import random
     prefix = [4]  # Visa
     digits = prefix + [random.randint(0, 9) for _ in range(14)]
-    # Calculate check digit
-    odd = digits[-1::-2]
-    even = digits[-2::-2]
-    total = sum(odd) + sum(sum(divmod(d * 2, 10)) for d in even)
+    # Check digit: once it is appended, the payload's rightmost digit sits
+    # second from the right, so every other digit from the right is doubled.
+    doubled = digits[-1::-2]
+    kept = digits[-2::-2]
+    total = sum(kept) + sum(sum(divmod(d * 2, 10)) for d in doubled)
     check = (10 - (total % 10)) % 10
     digits.append(check)
     raw = "".join(str(d) for d in digits)

@@ -1,0 +1,583 @@
+{
+  "$comment": "Conformance cases every runtime must pass in FAST mode. `entities` lists every detection after overlap resolution, in text order. `sanitized`, when present, is the exact FAST-mode output of a fresh sanitize() call.",
+  "version": 1,
+  "cases": [
+    {
+      "id": "email_basic",
+      "text": "Email me at john.doe@example.com today.",
+      "entities": [
+        {
+          "type": "EMAIL",
+          "value": "john.doe@example.com"
+        }
+      ],
+      "sanitized": "Email me at [EMAIL_1] today."
+    },
+    {
+      "id": "email_trailing_period",
+      "text": "Write to billing+2024@acme-corp.co.uk.",
+      "entities": [
+        {
+          "type": "EMAIL",
+          "value": "billing+2024@acme-corp.co.uk"
+        }
+      ]
+    },
+    {
+      "id": "email_repeated",
+      "text": "a@example.com, b@example.com and a@example.com again",
+      "entities": [
+        {
+          "type": "EMAIL",
+          "value": "a@example.com"
+        },
+        {
+          "type": "EMAIL",
+          "value": "b@example.com"
+        },
+        {
+          "type": "EMAIL",
+          "value": "a@example.com"
+        }
+      ],
+      "sanitized": "[EMAIL_1], [EMAIL_2] and [EMAIL_1] again"
+    },
+    {
+      "id": "phone_us_parens",
+      "text": "Call (212) 555-7890 after lunch.",
+      "entities": [
+        {
+          "type": "PHONE",
+          "value": "(212) 555-7890"
+        }
+      ]
+    },
+    {
+      "id": "phone_us_dashes",
+      "text": "Office: 415-867-5309 ext 42",
+      "entities": [
+        {
+          "type": "PHONE",
+          "value": "415-867-5309"
+        }
+      ]
+    },
+    {
+      "id": "phone_e164",
+      "text": "WhatsApp +447946123456 works.",
+      "entities": [
+        {
+          "type": "PHONE",
+          "value": "+447946123456"
+        }
+      ]
+    },
+    {
+      "id": "phone_intl_spaced",
+      "text": "London office +44 20 7946 0958.",
+      "entities": [
+        {
+          "type": "PHONE",
+          "value": "+44 20 7946 0958"
+        }
+      ]
+    },
+    {
+      "id": "ssn",
+      "text": "SSN 123-45-6789 on file.",
+      "entities": [
+        {
+          "type": "SSN",
+          "value": "123-45-6789"
+        }
+      ],
+      "sanitized": "SSN [SSN_1] on file."
+    },
+    {
+      "id": "dob_labelled",
+      "text": "DOB: 04/12/1985, member since 2019.",
+      "entities": [
+        {
+          "type": "DATE_OF_BIRTH",
+          "value": "04/12/1985"
+        }
+      ],
+      "sanitized": "DOB: [DATE_OF_BIRTH_1], member since 2019."
+    },
+    {
+      "id": "dob_born_on",
+      "text": "She was born on March 3, 1990 in Leeds.",
+      "entities": [
+        {
+          "type": "DATE_OF_BIRTH",
+          "value": "March 3, 1990"
+        }
+      ]
+    },
+    {
+      "id": "card_visa_spaced",
+      "text": "Card 4111 1111 1111 1111 exp 12/29",
+      "entities": [
+        {
+          "type": "CREDIT_CARD",
+          "value": "4111 1111 1111 1111"
+        }
+      ]
+    },
+    {
+      "id": "card_visa_compact",
+      "text": "pay with 4242424242424242 now",
+      "entities": [
+        {
+          "type": "CREDIT_CARD",
+          "value": "4242424242424242"
+        }
+      ]
+    },
+    {
+      "id": "card_mastercard_2_series",
+      "text": "MC 2221000000000009 ok",
+      "entities": [
+        {
+          "type": "CREDIT_CARD",
+          "value": "2221000000000009"
+        }
+      ]
+    },
+    {
+      "id": "card_amex",
+      "text": "Amex 3782 822463 10005 on file",
+      "entities": [
+        {
+          "type": "CREDIT_CARD",
+          "value": "3782 822463 10005"
+        }
+      ]
+    },
+    {
+      "id": "iban_spaced",
+      "text": "IBAN: GB82 WEST 1234 5698 7654 32",
+      "entities": [
+        {
+          "type": "IBAN",
+          "value": "GB82 WEST 1234 5698 7654 32"
+        }
+      ]
+    },
+    {
+      "id": "iban_compact",
+      "text": "Send to DE89370400440532013000 please",
+      "entities": [
+        {
+          "type": "IBAN",
+          "value": "DE89370400440532013000"
+        }
+      ]
+    },
+    {
+      "id": "bitcoin",
+      "text": "BTC 1BoatSLRHtKNngkdXEeobR76b53LETtpyT thanks",
+      "entities": [
+        {
+          "type": "CRYPTO_ADDRESS",
+          "value": "1BoatSLRHtKNngkdXEeobR76b53LETtpyT"
+        }
+      ]
+    },
+    {
+      "id": "ethereum",
+      "text": "ETH: 0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe.",
+      "entities": [
+        {
+          "type": "CRYPTO_ADDRESS",
+          "value": "0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe"
+        }
+      ]
+    },
+    {
+      "id": "passport_labelled",
+      "text": "Passport No: X12345678, expires 2030.",
+      "entities": [
+        {
+          "type": "PASSPORT",
+          "value": "X12345678"
+        }
+      ]
+    },
+    {
+      "id": "zip_labelled",
+      "text": "Zip code: 94105-1234",
+      "entities": [
+        {
+          "type": "ZIP_CODE",
+          "value": "94105-1234"
+        }
+      ]
+    },
+    {
+      "id": "zip_after_state",
+      "text": "1 Market St, San Francisco, CA 94105",
+      "entities": [
+        {
+          "type": "ZIP_CODE",
+          "value": "94105"
+        }
+      ]
+    },
+    {
+      "id": "ipv4",
+      "text": "Server at 192.168.1.42.",
+      "entities": [
+        {
+          "type": "IP_ADDRESS",
+          "value": "192.168.1.42"
+        }
+      ]
+    },
+    {
+      "id": "ipv6",
+      "text": "Ping 2001:db8::1 from the bastion",
+      "entities": [
+        {
+          "type": "IP_ADDRESS",
+          "value": "2001:db8::1"
+        }
+      ]
+    },
+    {
+      "id": "mac",
+      "text": "MAC 00:1A:2B:3C:4D:5E registered",
+      "entities": [
+        {
+          "type": "MAC_ADDRESS",
+          "value": "00:1A:2B:3C:4D:5E"
+        }
+      ]
+    },
+    {
+      "id": "url_trailing_punctuation",
+      "text": "Docs (see https://example.com/docs?id=7).",
+      "entities": [
+        {
+          "type": "URL",
+          "value": "https://example.com/docs?id=7"
+        }
+      ]
+    },
+    {
+      "id": "aws_access_key",
+      "text": "key AKIAIOSFODNN7EXAMPLE here",
+      "entities": [
+        {
+          "type": "AWS_ACCESS_KEY",
+          "value": "AKIAIOSFODNN7EXAMPLE"
+        }
+      ],
+      "sanitized": "key [AWS_ACCESS_KEY_1] here"
+    },
+    {
+      "id": "aws_secret_key",
+      "text": "aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+      "entities": [
+        {
+          "type": "AWS_SECRET_KEY",
+          "value": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+        }
+      ]
+    },
+    {
+      "id": "two_aws_keys",
+      "text": "AKIAIOSFODNN7EXAMPLE and AKIAI44QH8DHBEXAMPLE",
+      "entities": [
+        {
+          "type": "AWS_ACCESS_KEY",
+          "value": "AKIAIOSFODNN7EXAMPLE"
+        },
+        {
+          "type": "AWS_ACCESS_KEY",
+          "value": "AKIAI44QH8DHBEXAMPLE"
+        }
+      ],
+      "sanitized": "[AWS_ACCESS_KEY_1] and [AWS_ACCESS_KEY_2]"
+    },
+    {
+      "id": "jwt",
+      "text": "token=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+      "entities": [
+        {
+          "type": "JWT",
+          "value": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"
+        }
+      ]
+    },
+    {
+      "id": "bearer_jwt",
+      "text": "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+      "entities": [
+        {
+          "type": "JWT",
+          "value": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"
+        }
+      ],
+      "note": "JWT outranks the generic bearer token"
+    },
+    {
+      "id": "bearer_opaque",
+      "text": "Authorization: Bearer FAKEtoken0123456789abcdefXYZ",
+      "entities": [
+        {
+          "type": "BEARER_TOKEN",
+          "value": "FAKEtoken0123456789abcdefXYZ"
+        }
+      ]
+    },
+    {
+      "id": "openai_project_key",
+      "text": "use sk-proj-FAKE0123456789abcdefghijklmnopqrstuvwxyz for tests",
+      "entities": [
+        {
+          "type": "API_KEY",
+          "value": "sk-proj-FAKE0123456789abcdefghijklmnopqrstuvwxyz"
+        }
+      ]
+    },
+    {
+      "id": "openai_letters_only",
+      "text": "key sk-abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv",
+      "entities": [
+        {
+          "type": "API_KEY",
+          "value": "sk-abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv"
+        }
+      ]
+    },
+    {
+      "id": "anthropic_key",
+      "text": "ANTHROPIC sk-ant-api03-FAKE0123456789abcdefghijklmnop end",
+      "entities": [
+        {
+          "type": "API_KEY",
+          "value": "sk-ant-api03-FAKE0123456789abcdefghijklmnop"
+        }
+      ]
+    },
+    {
+      "id": "env_api_key",
+      "text": "OPENAI_API_KEY=sk-proj-FAKE0123456789abcdefghijklmnopqrstuvwxyz",
+      "entities": [
+        {
+          "type": "API_KEY",
+          "value": "sk-proj-FAKE0123456789abcdefghijklmnopqrstuvwxyz"
+        }
+      ],
+      "sanitized": "OPENAI_API_KEY=[API_KEY_1]"
+    },
+    {
+      "id": "github_token",
+      "text": "GH ghp_0123456789abcdefghijABCDEFGHIJ012345",
+      "entities": [
+        {
+          "type": "API_KEY",
+          "value": "ghp_0123456789abcdefghijABCDEFGHIJ012345"
+        }
+      ]
+    },
+    {
+      "id": "gitlab_token",
+      "text": "glpat\u002dFAKE0123456789abcdef",
+      "entities": [
+        {
+          "type": "API_KEY",
+          "value": "glpat\u002dFAKE0123456789abcdef"
+        }
+      ]
+    },
+    {
+      "id": "stripe_test_key",
+      "text": "stripe sk_test_FAKE0123456789abcdefghijkl",
+      "entities": [
+        {
+          "type": "API_KEY",
+          "value": "sk_test_FAKE0123456789abcdefghijkl"
+        }
+      ]
+    },
+    {
+      "id": "slack_token",
+      "text": "slack xoxb-0000000000-FAKEFAKEFAKE",
+      "entities": [
+        {
+          "type": "API_KEY",
+          "value": "xoxb-0000000000-FAKEFAKEFAKE"
+        }
+      ]
+    },
+    {
+      "id": "google_api_key",
+      "text": "maps AIzaFAKE0123456789abcdefghijklmnopqrstu",
+      "entities": [
+        {
+          "type": "API_KEY",
+          "value": "AIzaFAKE0123456789abcdefghijklmnopqrstu"
+        }
+      ]
+    },
+    {
+      "id": "huggingface_token",
+      "text": "HF hf_FAKE0123456789abcdefghijklmnopqrst",
+      "entities": [
+        {
+          "type": "API_KEY",
+          "value": "hf_FAKE0123456789abcdefghijklmnopqrst"
+        }
+      ]
+    },
+    {
+      "id": "private_key_block",
+      "text": "key:\n-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE\nQWERTYUIOPASDFGHJKLZXCVBNMqwertyuiopasdfghjklzxcv\n-----END RSA PRIVATE KEY-----\nend",
+      "entities": [
+        {
+          "type": "PRIVATE_KEY",
+          "value": "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE\nQWERTYUIOPASDFGHJKLZXCVBNMqwertyuiopasdfghjklzxcv\n-----END RSA PRIVATE KEY-----"
+        }
+      ],
+      "sanitized": "key:\n[PRIVATE_KEY_1]\nend"
+    },
+    {
+      "id": "db_connection_with_credentials",
+      "text": "DATABASE_URL=postgres://admin:s3cret@db.example.com:5432/app",
+      "entities": [
+        {
+          "type": "DB_CONNECTION",
+          "value": "postgres://admin:s3cret@db.example.com:5432/app"
+        }
+      ],
+      "note": "the user:pass@host part looks like an email; the connection string must win"
+    },
+    {
+      "id": "password_quoted",
+      "text": "config = {\"password\": \"hunter2!x\"}",
+      "entities": [
+        {
+          "type": "PASSWORD",
+          "value": "hunter2!x"
+        }
+      ],
+      "sanitized": "config = {\"password\": \"[PASSWORD_1]\"}"
+    },
+    {
+      "id": "password_env",
+      "text": "DB_PASSWORD=Tr0ub4dor&3",
+      "entities": [
+        {
+          "type": "PASSWORD",
+          "value": "Tr0ub4dor&3"
+        }
+      ]
+    },
+    {
+      "id": "generic_secret_json",
+      "text": "{\"client_secret\": \"FAKE0123456789abcdefXYZ\"}",
+      "entities": [
+        {
+          "type": "API_KEY",
+          "value": "FAKE0123456789abcdefXYZ"
+        }
+      ]
+    },
+    {
+      "id": "mixed",
+      "text": "Hi, I'm at jane@corp.io or (415) 555-0134; card 4111-1111-1111-1111; server 10.0.0.5.",
+      "entities": [
+        {
+          "type": "EMAIL",
+          "value": "jane@corp.io"
+        },
+        {
+          "type": "PHONE",
+          "value": "(415) 555-0134"
+        },
+        {
+          "type": "CREDIT_CARD",
+          "value": "4111-1111-1111-1111"
+        },
+        {
+          "type": "IP_ADDRESS",
+          "value": "10.0.0.5"
+        }
+      ],
+      "sanitized": "Hi, I'm at [EMAIL_1] or [PHONE_1]; card [CREDIT_CARD_1]; server [IP_ADDRESS_1]."
+    },
+    {
+      "id": "neg_order_numbers",
+      "text": "Order 12345 shipped on 2024-01-05, invoice 123456789.",
+      "entities": [],
+      "note": "bare 5-digit numbers are not ZIP codes; dates are not PII on their own"
+    },
+    {
+      "id": "neg_ticket_id",
+      "text": "Ticket AB1234567 is closed.",
+      "entities": [],
+      "note": "not a passport without the word passport"
+    },
+    {
+      "id": "neg_years_and_counts",
+      "text": "We hired 25000 people in 2023 and 2024.",
+      "entities": []
+    },
+    {
+      "id": "neg_version",
+      "text": "Version 3.2.1 shipped; see build 2024.06.01.",
+      "entities": []
+    },
+    {
+      "id": "neg_times",
+      "text": "Meet at 10:30:45 tomorrow.",
+      "entities": []
+    },
+    {
+      "id": "neg_cpp_scope",
+      "text": "Use std::vector and Foo::Bar here.",
+      "entities": []
+    },
+    {
+      "id": "neg_local_phone",
+      "text": "Dial 555-1234 for reception.",
+      "entities": [],
+      "note": "7-digit number without area code"
+    },
+    {
+      "id": "neg_invalid_card",
+      "text": "Ref 4111 1111 1111 1112 failed Luhn.",
+      "entities": [],
+      "note": "fails the Luhn check"
+    },
+    {
+      "id": "neg_sk_hyphenated_words",
+      "text": "Read the sk-learn-pipeline-for-beginners notes.",
+      "entities": []
+    },
+    {
+      "id": "neg_shell_pwd",
+      "text": "PWD=/home/alice/projects",
+      "entities": [],
+      "note": "PWD is the working directory, not a password"
+    },
+    {
+      "id": "neg_passport_office",
+      "text": "Visit the passport office downtown.",
+      "entities": []
+    },
+    {
+      "id": "neg_short_password",
+      "text": "password: \"abc\"",
+      "entities": [],
+      "note": "under 4 characters"
+    },
+    {
+      "id": "neg_plain_prose",
+      "text": "Please review the attached contract and return it by Friday.",
+      "entities": []
+    }
+  ]
+}

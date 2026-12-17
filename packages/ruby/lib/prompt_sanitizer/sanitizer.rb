@@ -164,25 +164,7 @@ module PromptSanitizer
       # on_detect == :redact (default)
 
       # 5. Assign replacements — reuse vault entry when same PII seen before
-      entities.each do |entity|
-        existing = vault.replacement_for(entity.original)
-        if existing
-          entity.replacement = existing
-        else
-          replacement = if @mode == :full
-                          @synthetic.generate(entity.entity_type, entity.original, counters: vault)
-                        else
-                          @synthetic.placeholder(entity.entity_type, vault)
-                        end
-          claimed_by = vault.original_for(replacement)
-          if replacement == entity.original || (claimed_by && claimed_by != entity.original)
-            # Fake value already taken (or equal to the original) — fall back
-            # to a numbered placeholder, unique per vault, instead of raising.
-            replacement = @synthetic.placeholder(entity.entity_type, vault)
-          end
-          entity.replacement = vault.add(entity.original, replacement)
-        end
-      end
+      entities.each { |entity| entity.replacement = _replacement_for(entity, vault) }
 
       # 6. Reconstruct text right-to-left to preserve byte offsets
       chars = text.dup
@@ -212,6 +194,26 @@ module PromptSanitizer
     end
 
     private
+
+    # The vault's replacement for +entity+, creating one if needed: a Faker
+    # value in :full mode, a numbered placeholder otherwise.
+    def _replacement_for(entity, vault)
+      existing = vault.replacement_for(entity.original)
+      return existing if existing
+
+      replacement = if @mode == :full
+                      @synthetic.generate(entity.entity_type, entity.original, counters: vault)
+                    else
+                      @synthetic.placeholder(entity.entity_type, vault)
+                    end
+      claimed_by = vault.original_for(replacement)
+      if replacement == entity.original || (claimed_by && claimed_by != entity.original)
+        # Fake value already taken (or equal to the original) — fall back
+        # to a numbered placeholder, unique per vault, instead of raising.
+        replacement = @synthetic.placeholder(entity.entity_type, vault)
+      end
+      vault.add(entity.original, replacement)
+    end
 
     # Remove overlapping DetectedEntity spans.
     # Strategy: highest confidence first (then longest span), greedy non-overlap.

@@ -22,9 +22,11 @@ module PromptSanitizer
     # look-alike secret is no more useful to a model, can trip downstream
     # secret scanners, and a fixed fake value would collide in the vault when
     # one prompt contains two different secrets.
+    # Types that always get a placeholder, never a Faker value
+    # (placeholderOnly in spec/entities.json).
     PLACEHOLDER_ONLY_TYPES = %i[
-      api_key secret_key password jwt jwt_token bearer_token oauth_token
-      aws_access_key aws_secret_key private_key db_connection database_url
+      api_key jwt bearer_token aws_access_key aws_secret_key private_key
+      db_connection password custom
     ].freeze
 
     CHARS_ALPHA_NUM = ("a".."z").to_a + ("A".."Z").to_a + ("0".."9").to_a
@@ -89,7 +91,7 @@ module PromptSanitizer
       when :phone
         Faker::PhoneNumber.phone_number
       when :ssn
-        "#{rand(100..899).to_s.rjust(3, "0")}-" \
+        "#{rand(100..665).to_s.rjust(3, "0")}-" \
           "#{rand(10..99).to_s.rjust(2, "0")}-" \
           "#{rand(1000..9999)}"
       when :credit_card
@@ -122,8 +124,6 @@ module PromptSanitizer
         Faker::Company.name
       when :location
         Faker::Address.city
-      when :secret_key, :password
-        placeholder(entity_type, counters)
       else
         placeholder(entity_type, counters)
       end

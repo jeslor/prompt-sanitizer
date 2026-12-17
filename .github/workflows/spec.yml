@@ -1,0 +1,23 @@
+name: Shared spec
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  generated-patterns:
+    name: Generated pattern tables are up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Validates spec/patterns.json (portable regex subset, known entities)
+      # and fails if a runtime's generated table differs from it.
+      - name: Check generated pattern tables
+        run: node scripts/generate-patterns.mjs --check

@@ -9,7 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Shared patterns**: the built-in patterns are generated from
+  `spec/patterns.json`, shared with the Python and JavaScript packages, and the
+  gem runs the shared conformance cases. New detections: Amex and Mastercard
+  2-series cards, GitLab, npm, Groq and xAI keys, `:password` (quoted
+  `password: "…"` values and `FOO_PASSWORD=…`), AMQP connection strings.
+- **Fewer false positives**: bare 5-digit numbers are no longer `:zip_code`,
+  bare `A1234567`-style IDs are no longer `:passport`, and plain dates are no
+  longer `:date`. ZIP codes, passport numbers and dates of birth are detected
+  when labelled (`Zip: 94105`, `CA 94105`, `Passport No: X1234567`,
+  `DOB: 04/12/1985`), and only the value is replaced, not the label.
+  `:date` is still an entity type; register a pattern with `add_pattern` to
+  redact every date.
+- `sk-…` matches must contain a digit or be 32+ unbroken letters and digits, so
+  hyphenated words such as `sk-learn-…` are no longer API keys.
+
 ### Fixed
+- **Connection strings with credentials**: the `user:pass@host` part of
+  `postgres://user:pass@host/db` was detected as an email, which won the
+  overlap and left the username in the prompt. The whole string is now
+  `:db_connection`.
+- Emails at the end of a sentence (`write to a@b.com.`) are detected.
+- URLs no longer swallow trailing punctuation (`(see https://x.com/a).`).
 - **PEM private keys**: the whole key block is now detected (or the header plus
   base64 body lines when the END marker is missing). Previously only the
   `-----BEGIN … PRIVATE KEY-----` header was matched and the key body reached

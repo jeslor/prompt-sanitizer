@@ -2,7 +2,11 @@ from enum import Enum
 
 
 class EntityType(str, Enum):
-    """All PII / sensitive entity types that prompt-sanitizer can detect."""
+    """All PII / sensitive entity types that prompt-sanitizer can detect.
+
+    The names are shared with the JavaScript and Ruby packages; the canonical
+    list lives in ``spec/entities.json`` at the repository root.
+    """
 
     # ── Personal identifiers ────────────────────────────────────────────────
     PERSON = "PERSON"
@@ -14,6 +18,10 @@ class EntityType(str, Enum):
     # ── Location ────────────────────────────────────────────────────────────
     ADDRESS = "ADDRESS"
     ZIP_CODE = "ZIP_CODE"
+    LOCATION = "LOCATION"
+
+    # ── Organisation ────────────────────────────────────────────────────────
+    ORGANIZATION = "ORGANIZATION"
 
     # ── Financial ───────────────────────────────────────────────────────────
     CREDIT_CARD = "CREDIT_CARD"
@@ -39,9 +47,15 @@ class EntityType(str, Enum):
     AWS_SECRET_KEY = "AWS_SECRET_KEY"
     PRIVATE_KEY = "PRIVATE_KEY"
     DB_CONNECTION = "DB_CONNECTION"
+    PASSWORD = "PASSWORD"
 
     # ── Temporal ────────────────────────────────────────────────────────────
     DATE = "DATE"
+    """Not detected by default — register a pattern with ``add_entity``."""
+
+    # ── Other ───────────────────────────────────────────────────────────────
+    MISC = "MISC"
+    """Other named entity reported by a NER model."""
 
     # ── User-defined ────────────────────────────────────────────────────────
     CUSTOM = "CUSTOM"

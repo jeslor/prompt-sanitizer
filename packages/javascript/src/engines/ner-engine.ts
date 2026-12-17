@@ -20,8 +20,8 @@ export const DEFAULT_NER_MODEL = "Xenova/bert-base-NER";
 
 /** Maps the model's aggregated entity_group label to our EntityType. */
 const LABEL_MAP: Record<string, EntityType> = {
-  PER:    EntityType.PERSON_NAME,
-  PERSON: EntityType.PERSON_NAME,
+  PER:    EntityType.PERSON,
+  PERSON: EntityType.PERSON,
   LOC:    EntityType.LOCATION,
   GPE:    EntityType.LOCATION,
   ORG:    EntityType.ORGANIZATION,

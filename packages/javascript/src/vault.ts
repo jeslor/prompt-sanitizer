@@ -156,11 +156,8 @@ export class Vault {
    * reconciled by scanning `data.mappings` for `[TYPE_N]`-shaped tokens and
    * bumping the counter for `TYPE` to at least `N` — defense in depth for
    * a hand-rolled VaultStore that persists mappings but forgets counters.
-   * This reconciliation can't disambiguate the small set of secret types
-   * that share one placeholder pattern (`[REDACTED_KEY_N]` for API_KEY /
-   * SECRET_KEY / OAUTH_TOKEN) — explicit counter persistence is what makes
-   * those safe; the reconciliation pass is a best-effort backstop, not a
-   * substitute for it.
+   * Every placeholder is `[TYPE_N]` with `TYPE` the counter key, so the two
+   * agree; synthetic (FULL-mode) values carry no counter and are skipped.
    */
   hydrate(data: VaultData): void {
     for (const [original, replacement] of Object.entries(data.mappings)) {

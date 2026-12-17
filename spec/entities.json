@@ -1,0 +1,57 @@
+{
+  "$comment": "Canonical entity names shared by every runtime. Python and JavaScript use these strings as enum values; Ruby uses the lower-case symbol (:person). Placeholders are always [NAME_N].",
+  "version": 1,
+  "entities": [
+    { "name": "PERSON",          "group": "personal",  "description": "A person's name (NER)" },
+    { "name": "EMAIL",           "group": "personal",  "description": "Email address" },
+    { "name": "PHONE",           "group": "personal",  "description": "Phone number" },
+    { "name": "DATE_OF_BIRTH",   "group": "personal",  "description": "Date of birth" },
+    { "name": "AGE",             "group": "personal",  "description": "Age (NER)" },
+
+    { "name": "ADDRESS",         "group": "location",  "description": "Street address (NER)" },
+    { "name": "ZIP_CODE",        "group": "location",  "description": "Postal / ZIP code" },
+    { "name": "LOCATION",        "group": "location",  "description": "City, region or place (NER)" },
+
+    { "name": "ORGANIZATION",    "group": "organization", "description": "Company or institution (NER)" },
+
+    { "name": "CREDIT_CARD",     "group": "financial", "description": "Payment card number" },
+    { "name": "IBAN",            "group": "financial", "description": "International bank account number" },
+    { "name": "BANK_ACCOUNT",    "group": "financial", "description": "Bank account number (NER)" },
+    { "name": "CRYPTO_ADDRESS",  "group": "financial", "description": "Cryptocurrency wallet address" },
+
+    { "name": "SSN",             "group": "government", "description": "US Social Security number" },
+    { "name": "PASSPORT",        "group": "government", "description": "Passport number" },
+    { "name": "DRIVING_LICENSE", "group": "government", "description": "Driving licence number (NER)" },
+
+    { "name": "IP_ADDRESS",      "group": "network",   "description": "IPv4 or IPv6 address" },
+    { "name": "MAC_ADDRESS",     "group": "network",   "description": "MAC address" },
+    { "name": "URL",             "group": "network",   "description": "http(s) URL" },
+
+    { "name": "API_KEY",         "group": "secret",    "description": "API key or access token" },
+    { "name": "JWT",             "group": "secret",    "description": "JSON Web Token" },
+    { "name": "BEARER_TOKEN",    "group": "secret",    "description": "Bearer token" },
+    { "name": "AWS_ACCESS_KEY",  "group": "secret",    "description": "AWS access key ID" },
+    { "name": "AWS_SECRET_KEY",  "group": "secret",    "description": "AWS secret access key" },
+    { "name": "PRIVATE_KEY",     "group": "secret",    "description": "PEM private key" },
+    { "name": "DB_CONNECTION",   "group": "secret",    "description": "Database connection string" },
+    { "name": "PASSWORD",        "group": "secret",    "description": "Password" },
+
+    { "name": "DATE",            "group": "temporal",  "description": "Any date (not detected by default; register it with add_entity if you need it)" },
+
+    { "name": "MISC",            "group": "other",     "description": "Other named entity reported by a NER model" },
+    { "name": "CUSTOM",          "group": "other",     "description": "User-defined entity; reported under its own label" }
+  ],
+  "placeholderOnly": [
+    "API_KEY", "JWT", "BEARER_TOKEN", "AWS_ACCESS_KEY", "AWS_SECRET_KEY",
+    "PRIVATE_KEY", "DB_CONNECTION", "PASSWORD", "CUSTOM"
+  ],
+  "legacyAliases": {
+    "$comment": "Old JavaScript enum names, kept as deprecated aliases of the canonical name.",
+    "PERSON_NAME": "PERSON",
+    "JWT_TOKEN": "JWT",
+    "DATABASE_URL": "DB_CONNECTION",
+    "AWS_KEY": "AWS_ACCESS_KEY",
+    "OAUTH_TOKEN": "BEARER_TOKEN",
+    "SECRET_KEY": "API_KEY"
+  }
+}

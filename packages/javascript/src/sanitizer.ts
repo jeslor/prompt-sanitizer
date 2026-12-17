@@ -285,8 +285,9 @@ export class Sanitizer {
     const tokens: Record<string, string> = {};
     let result = text;
 
-    // Process right-to-left to preserve character offsets
-    for (const entity of [...entities].reverse()) {
+    // Assign replacements in text order, so numbering reads naturally
+    // ([EMAIL_1] is the first email) as in the Python and Ruby packages.
+    for (const entity of entities) {
       let replacement = vault.getReplacement(entity.value);
       if (!replacement) {
         // Double-checked lock: re-verify inside the lock in case a
@@ -296,11 +297,12 @@ export class Sanitizer {
         replacement = await vault.withLock(async () => {
           const existing = vault.getReplacement(entity.value);
           if (existing) return existing;
-          let generated = await this._syntheticEngine.generate(
-            entity.entityType,
-            vault,
-            entity.label,
-          );
+          // Fake values are a FULL-mode feature; FAST and SMART use
+          // numbered placeholders, as in the Python and Ruby packages.
+          let generated =
+            this._mode === Mode.FULL
+              ? await this._syntheticEngine.generate(entity.entityType, vault, entity.label)
+              : this._syntheticEngine.placeholder(entity.entityType, vault, entity.label);
           const claimedBy = vault.getOriginal(generated);
           if (
             generated === entity.value ||
@@ -318,8 +320,12 @@ export class Sanitizer {
         });
       }
       tokens[entity.value] = replacement;
+    }
+
+    // Rebuild right-to-left so earlier offsets stay valid.
+    for (const entity of [...entities].reverse()) {
       result =
-        result.slice(0, entity.start) + replacement + result.slice(entity.end);
+        result.slice(0, entity.start) + tokens[entity.value] + result.slice(entity.end);
     }
 
     // Record audit events

@@ -131,14 +131,20 @@ RSpec.describe PromptSanitizer::Engines::RegexEngine do
   # ── Date ──────────────────────────────────────────────────────────────────
 
   describe "date detection" do
-    it "detects ISO date format" do
+    it "detects a date of birth introduced by 'born on'" do
       entities = engine.detect("Born on 1990-05-15.")
-      expect(entities.map(&:entity_type)).to include(:date)
+      dob = entities.find { |e| e.entity_type == :date_of_birth }
+      expect(dob&.original).to eq("1990-05-15")
     end
 
-    it "detects written month format" do
-      entities = engine.detect("Joined January 3, 2022.")
-      expect(entities.map(&:entity_type)).to include(:date)
+    it "detects a written-month date of birth" do
+      entities = engine.detect("DOB: January 3, 1985")
+      expect(entities.map(&:original)).to include("January 3, 1985")
+    end
+
+    it "leaves ordinary dates alone" do
+      entities = engine.detect("Joined January 3, 2022 and shipped on 2024-01-05.")
+      expect(entities).to be_empty
     end
   end
 

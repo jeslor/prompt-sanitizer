@@ -39,8 +39,10 @@ module PromptSanitizer
     AWS_SECRET_KEY = :aws_secret_key
     PRIVATE_KEY    = :private_key
     DB_CONNECTION  = :db_connection
+    PASSWORD       = :password
 
     # ── Temporal ──────────────────────────────────────────────────────────
+    # Not detected by default — register a pattern with #add_pattern.
     DATE = :date
 
     # ── NER-only (detected by SMART / FULL mode) ──────────────────────────

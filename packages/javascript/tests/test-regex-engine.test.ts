@@ -141,7 +141,7 @@ describe("RegexEngine - Crypto", () => {
 describe("RegexEngine - Custom pattern", () => {
   it("adds and detects custom pattern", () => {
     const e = engine();
-    e.addPattern(EntityType.PERSON_NAME, /\bEMPLOYEE-\d{4}\b/g, 0.90);
+    e.addPattern(EntityType.PERSON, /\bEMPLOYEE-\d{4}\b/g, 0.90);
     const r = e.detect("ID: EMPLOYEE-1234 is here");
     expect(r.some((e) => e.value === "EMPLOYEE-1234")).toBe(true);
   });

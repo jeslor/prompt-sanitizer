@@ -459,37 +459,52 @@ Postgres.
 
 ## Supported PII types
 
-The project intentionally covers both **structured identifiers** and **secrets** that should never reach an LLM. The table below uses the project-level docs names, with notes where current Python/JS/Ruby enum names differ slightly in `v0.1.0`.
+Python, JavaScript and Ruby use the same entity names and the same built-in patterns. Both are defined once, in [`spec/entities.json`](spec/entities.json) and [`spec/patterns.json`](spec/patterns.json), and every runtime runs the same conformance cases ([`spec/conformance.json`](spec/conformance.json)) in CI. Python and JavaScript use the names as enum values (`EntityType.EMAIL`); Ruby uses lower-case symbols (`:email`). Placeholders are always `[NAME_N]`, e.g. `[EMAIL_1]`.
 
-| Docs name           | Python runtime                      | JS runtime                 | Ruby runtime                          | Notes                                   |
-| ------------------- | ----------------------------------- | -------------------------- | ------------------------------------- | --------------------------------------- |
-| `EMAIL`             | `EMAIL`                             | `EMAIL`                    | `:email`                              | Email addresses                         |
-| `PHONE`             | `PHONE`                             | `PHONE`                    | `:phone`                              | Local + international patterns          |
-| `SSN`               | `SSN`                               | `SSN`                      | `:ssn`                                | US SSN formats                          |
-| `CREDIT_CARD`       | `CREDIT_CARD`                       | `CREDIT_CARD`              | `:credit_card`                        | Major card formats with validation      |
-| `IBAN`              | `IBAN`                              | `IBAN`                     | `:iban`                               | International bank account numbers      |
-| `IP_ADDRESS`        | `IP_ADDRESS`                        | `IP_ADDRESS`               | `:ip_address`                         | IPv4 + IPv6                             |
-| `URL`               | `URL`                               | `URL`                      | `:url`                                | URLs and common link patterns           |
-| `API_KEY`           | `API_KEY`                           | `API_KEY`                  | `:api_key`                            | Generic and provider-specific API keys  |
-| `JWT_TOKEN` / `JWT` | `JWT`                               | `JWT_TOKEN`                | `:jwt`                                | JSON Web Tokens                         |
-| `PERSON_NAME`       | `PERSON`                            | `PERSON_NAME`              | `:person` (NER)                       | NER-backed in SMART/FULL                |
-| `ORGANIZATION`      | via NER                             | `ORGANIZATION`             | `:organization` (NER)                 | NER-backed in SMART/FULL                |
-| `LOCATION`          | via NER / address classes           | `LOCATION`                 | `:location` (NER)                     | NER-backed in SMART/FULL                |
-| `DATE`              | `DATE`                              | date-like entities         | `:date`                               | Temporal values                         |
-| `CUSTOM`            | `CUSTOM`                            | `CUSTOM`                   | `:custom`                             | User-defined regex/entity hooks         |
-| `SECRET_KEY`        | generic secret assignments          | `SECRET_KEY`               | `:api_key` (generic pattern)          | `.env`-style secrets, config values     |
-| `AWS_KEY`           | `AWS_ACCESS_KEY` / `AWS_SECRET_KEY` | `AWS_KEY`                  | `:aws_access_key` / `:aws_secret_key` | Access key IDs and secret keys          |
-| `GITHUB_TOKEN`      | normalized under `API_KEY`          | `OAUTH_TOKEN`              | `:api_key` (normalized)               | `ghp_`, `github_pat_`, related families |
-| `OPENAI_KEY`        | normalized under `API_KEY`          | normalized under `API_KEY` | `:api_key` (normalized)               | `sk-...` families                       |
-| `ANTHROPIC_KEY`     | normalized under `API_KEY`          | normalized under `API_KEY` | `:api_key` (normalized)               | `sk-ant-...` families                   |
+**Detected by patterns, in every mode:**
 
-### Also covered in the current runtime implementations
+| Entity           | What is matched                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `EMAIL`          | Email addresses                                                                                      |
+| `PHONE`          | North American numbers with area code; international numbers starting with `+`                       |
+| `SSN`            | Formatted US Social Security numbers                                                                 |
+| `CREDIT_CARD`    | Visa, Mastercard, Amex, Discover, Diners, JCB (Luhn-checked)                                         |
+| `IBAN`           | IBANs (mod-97 checked)                                                                               |
+| `CRYPTO_ADDRESS` | Bitcoin (base58, bech32) and Ethereum addresses                                                      |
+| `IP_ADDRESS`     | IPv4 and IPv6                                                                                        |
+| `MAC_ADDRESS`    | MAC addresses                                                                                        |
+| `URL`            | `http(s)://` URLs                                                                                    |
+| `DATE_OF_BIRTH`  | A date introduced by `DOB`, `date of birth`, `born on`, …                                            |
+| `PASSPORT`       | A number introduced by `passport` / `passport no`                                                    |
+| `ZIP_CODE`       | A US ZIP introduced by `zip` / `postal code`, or after a state code (`CA 94105`)                     |
+| `API_KEY`        | OpenAI, Anthropic, GitHub, GitLab, Slack, Stripe, Twilio, Google, SendGrid, Mailchimp, Hugging Face, npm, Groq and xAI keys; values assigned to `api_key`, `secret`, `access_token`, `client_secret`, … |
+| `JWT`            | JSON Web Tokens                                                                                      |
+| `BEARER_TOKEN`   | The token after `Bearer`                                                                             |
+| `AWS_ACCESS_KEY` | AWS access key IDs                                                                                   |
+| `AWS_SECRET_KEY` | AWS secret keys next to their variable name                                                          |
+| `PRIVATE_KEY`    | PEM private key blocks, including truncated ones                                                     |
+| `DB_CONNECTION`  | Postgres, MySQL, MongoDB, Redis, SQL Server, … connection strings                                    |
+| `PASSWORD`       | Quoted values assigned to `password` / `passphrase`, and `FOO_PASSWORD=value`                        |
 
-Depending on runtime, the sanitizer also exposes or detects additional entity classes such as:
+Secrets (the second block) are always replaced with placeholders, never with fake values.
 
-- **Python:** `ADDRESS`, `ZIP_CODE`, `DATE_OF_BIRTH`, `AGE`, `BANK_ACCOUNT`, `CRYPTO_ADDRESS`, `PASSPORT`, `DRIVING_LICENSE`, `MAC_ADDRESS`, `BEARER_TOKEN`, `PRIVATE_KEY`, `DB_CONNECTION`
-- **JavaScript:** `MAC_ADDRESS`, `CRYPTO_ADDRESS`, `DATE_OF_BIRTH`, `PASSPORT`, `DRIVING_LICENSE`, `AGE`, `GENDER`, `NATIONALITY`, `RELIGION`, `PASSWORD`, `PRIVATE_KEY`, `DATABASE_URL`, `OAUTH_TOKEN`
-- **Ruby:** `ZIP_CODE`, `DATE_OF_BIRTH`, `AGE`, `BANK_ACCOUNT`, `CRYPTO_ADDRESS`, `PASSPORT`, `DRIVING_LICENSE`, `MAC_ADDRESS`, `BEARER_TOKEN`, `PRIVATE_KEY`, `DB_CONNECTION`
+**Detected by the local NER model, in SMART and FULL modes:** `PERSON`, `ORGANIZATION`, `LOCATION`, `ADDRESS`, and (model-dependent) `AGE`, `BANK_ACCOUNT`, `DRIVING_LICENSE`, `MISC`.
+
+**Not detected by default:** `DATE`. Ordinary dates, order numbers and ticket IDs are left alone, because rewriting them changes what the model is reasoning about. Register a pattern if you do want every date redacted:
+
+```python
+sanitizer.add_entity("DATE", r"\b\d{4}-\d{2}-\d{2}\b")         # Python
+```
+
+```ts
+sanitizer.addEntity("DATE", /\b\d{4}-\d{2}-\d{2}\b/);           // JavaScript
+```
+
+```ruby
+sanitizer.add_pattern(:date, /\b\d{4}-\d{2}-\d{2}\b/)           # Ruby
+```
+
+**Older JavaScript names** (`PERSON_NAME`, `JWT_TOKEN`, `DATABASE_URL`, `AWS_KEY`, `OAUTH_TOKEN`, `SECRET_KEY`) still work as deprecated aliases with the canonical values.
 
 If your workload has custom identifiers — employee IDs, claim numbers, ticket numbers, tenant keys — add them with custom patterns and keep them in the same sanitize/deanonymize pipeline.
 

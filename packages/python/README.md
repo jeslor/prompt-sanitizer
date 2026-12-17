@@ -408,12 +408,22 @@ PROMPT_SANITIZER = {
 
 ## Entity types
 
-| Group          | Values                                                                                         |
-| -------------- | ---------------------------------------------------------------------------------------------- |
-| core PII       | `EMAIL`, `PHONE`, `SSN`, `CREDIT_CARD`, `IBAN`, `IP_ADDRESS`, `URL`, `DATE`                    |
-| identity / org | `PERSON_NAME`, `ORGANIZATION`, `LOCATION`                                                      |
-| secrets        | `API_KEY`, `JWT_TOKEN`, `SECRET_KEY`, `AWS_KEY`, `GITHUB_TOKEN`, `OPENAI_KEY`, `ANTHROPIC_KEY` |
-| extension      | `CUSTOM`                                                                                       |
+The names are the same in the Python, JavaScript and Ruby packages; the canonical list is [`spec/entities.json`](https://github.com/jeslor/prompt_sanitizer/blob/main/spec/entities.json).
+
+| Detected by                  | Entities |
+| ---------------------------- | -------- |
+| patterns (every mode)         | `EMAIL`, `PHONE`, `SSN`, `CREDIT_CARD`, `IBAN`, `CRYPTO_ADDRESS`, `IP_ADDRESS`, `MAC_ADDRESS`, `URL`, `DATE_OF_BIRTH`, `PASSPORT`, `ZIP_CODE` |
+| secret patterns (every mode)  | `API_KEY`, `JWT`, `BEARER_TOKEN`, `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `PRIVATE_KEY`, `DB_CONNECTION`, `PASSWORD` |
+| local NER (SMART, FULL)       | `PERSON`, `ORGANIZATION`, `LOCATION`, `ADDRESS`, `AGE`, `BANK_ACCOUNT`, `DRIVING_LICENSE`, `MISC` |
+| your own patterns             | `CUSTOM`, reported under your label (`add_entity`) |
+
+Secrets are always replaced with placeholders (`[API_KEY_1]`), never with fake values. Fake values are used in FULL mode only; FAST and SMART use `[TYPE_N]` placeholders.
+
+`DATE` is not detected by default: ordinary dates, order numbers and ticket IDs are left alone, because rewriting them changes what the model is reasoning about. Register a pattern if you want it:
+
+```python
+sanitizer.add_entity("DATE", r"\b\d{4}-\d{2}-\d{2}\b")
+```
 
 ---
 

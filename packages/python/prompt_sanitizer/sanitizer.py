@@ -110,7 +110,7 @@ class Sanitizer:
         # Optional NER (lazy-loads on first SMART/FULL call)
         self._ner: NEREngine | None = NEREngine() if mode in (Mode.SMART, Mode.FULL) else None
 
-        # Synthetic engine (used in FULL mode or when on_detect="redact")
+        # Synthetic engine: fake values in FULL mode, placeholders otherwise
         self._synthetic = SyntheticEngine(locale=locale)
 
         # Audit log
@@ -359,9 +359,16 @@ class Sanitizer:
             if existing:
                 entity.replacement = existing
             else:
-                fake = self._synthetic.generate(
-                    entity.entity_type, entity.original, counters=vault, label=entity.label
-                )
+                # Fake values are a FULL-mode feature; FAST and SMART use
+                # numbered placeholders, as in the JavaScript and Ruby packages.
+                if self.mode == Mode.FULL:
+                    fake = self._synthetic.generate(
+                        entity.entity_type, entity.original, counters=vault, label=entity.label
+                    )
+                else:
+                    fake = self._synthetic.placeholder(
+                        entity.entity_type, counters=vault, label=entity.label
+                    )
                 claimed_by = vault.get_original(fake)
                 if fake == entity.original or (
                     claimed_by is not None and claimed_by != entity.original

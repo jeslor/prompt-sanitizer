@@ -259,12 +259,22 @@ sanitizer.sanitize("Assigned to EMP-004821")
 
 ## Entity types detected
 
-`EMAIL` · `PHONE` · `SSN` · `CREDIT_CARD` · `IBAN` · `IP_ADDRESS` ·
-`MAC_ADDRESS` · `URL` · `ZIP_CODE` · `DATE_OF_BIRTH` · `DATE` ·
-`CRYPTO_ADDRESS` · `BANK_ACCOUNT` · `PASSPORT` · `DRIVING_LICENSE` ·
-`API_KEY` · `JWT` · `BEARER_TOKEN` · `AWS_ACCESS_KEY` · `AWS_SECRET_KEY` ·
-`PRIVATE_KEY` · `DB_CONNECTION` · `PERSON` · `ORGANIZATION` · `LOCATION` ·
-`AGE` · `CUSTOM`
+The names are the same in the Python, JavaScript and Ruby packages; the canonical list is [`spec/entities.json`](https://github.com/jeslor/prompt_sanitizer/blob/main/spec/entities.json).
+
+| Detected by                  | Entities |
+| ---------------------------- | -------- |
+| patterns (every mode)         | `:email`, `:phone`, `:ssn`, `:credit_card`, `:iban`, `:crypto_address`, `:ip_address`, `:mac_address`, `:url`, `:date_of_birth`, `:passport`, `:zip_code` |
+| secret patterns (every mode)  | `:api_key`, `:jwt`, `:bearer_token`, `:aws_access_key`, `:aws_secret_key`, `:private_key`, `:db_connection`, `:password` |
+| local NER (SMART, FULL)       | `:person`, `:organization`, `:location`, `:address`, `:age`, `:bank_account`, `:driving_license`, `:misc` |
+| your own patterns             | any symbol you pass to `add_pattern` |
+
+Secrets are always replaced with placeholders (`[API_KEY_1]`), never with fake values. Fake values are used in FULL mode only; FAST and SMART use `[TYPE_N]` placeholders.
+
+`:date` is not detected by default: ordinary dates, order numbers and ticket IDs are left alone, because rewriting them changes what the model is reasoning about. Register a pattern if you want it:
+
+```ruby
+sanitizer.add_pattern(:date, /\b\d{4}-\d{2}-\d{2}\b/)
+```
 
 ---
 

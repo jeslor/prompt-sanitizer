@@ -4,7 +4,8 @@
  * Generates realistic-looking fake values for each EntityType so that
  * redacted prompts remain semantically coherent for the LLM.
  *
- * Uses @faker-js/faker when available; falls back to [TYPE_N] placeholders.
+ * Used in Mode.FULL only. Uses @faker-js/faker when available; falls back to
+ * [TYPE_N] placeholders.
  */
 import { EntityType } from "./entities.js";
 
@@ -32,6 +33,22 @@ export interface CounterSource {
   nextCount(entityType: string): number;
 }
 
+/**
+ * Types that always get a `[TYPE_N]` placeholder, never a fake value
+ * (`placeholderOnly` in spec/entities.json).
+ */
+export const PLACEHOLDER_ONLY_TYPES: ReadonlySet<EntityType> = new Set([
+  EntityType.API_KEY,
+  EntityType.JWT,
+  EntityType.BEARER_TOKEN,
+  EntityType.AWS_ACCESS_KEY,
+  EntityType.AWS_SECRET_KEY,
+  EntityType.PRIVATE_KEY,
+  EntityType.DB_CONNECTION,
+  EntityType.PASSWORD,
+  EntityType.CUSTOM,
+]);
+
 /** Counter per entity type within a single engine instance. */
 export class SyntheticEngine {
   // Fallback counters, used only when no CounterSource (vault) is passed to
@@ -51,29 +68,29 @@ export class SyntheticEngine {
   }
 
   /**
-   * Generate a fake replacement for the given entity type. Custom entities
-   * (those with a `label`) always get a numbered `[LABEL_N]` placeholder.
+   * Generate a fake replacement for the given entity type.
+   *
+   * Secrets, credentials and custom entities (those with a `label`) always get
+   * a numbered `[TYPE_N]` placeholder: a realistic-looking fake secret is no
+   * more useful to a model than a placeholder, and can trip secret scanners.
+   * Other types get a Faker value when `@faker-js/faker` is installed.
    */
   async generate(type: EntityType, counters?: CounterSource, label?: string): Promise<string> {
-    if (label !== undefined || type === EntityType.CUSTOM) {
+    if (label !== undefined || PLACEHOLDER_ONLY_TYPES.has(type)) {
       return this._placeholder(type, counters, label);
     }
     const faker = await _getFaker();
     if (!faker) return this._placeholder(type, counters);
 
-    const n = this._next(type, counters);
-    // Store counter before async ops so we can use it in sync fallbacks
     switch (type) {
       case EntityType.EMAIL:
         return faker.internet.email();
       case EntityType.PHONE:
         return faker.phone.number({ style: "national" });
       case EntityType.SSN:
-        return `${_rnd(100, 899)}-${_rnd(10, 99)}-${_rnd(1000, 9999)}`;
+        return `${_rnd(100, 665)}-${_rnd(10, 99)}-${_rnd(1000, 9999)}`;
       case EntityType.CREDIT_CARD:
         return _fakeLuhnCard();
-      case EntityType.IBAN:
-        return `GB${_rnd(10, 99)}FAKE${_rnd(10000000, 99999999)}${_rnd(10000000, 99999999)}`;
       case EntityType.IP_ADDRESS:
         return `${_rnd(1, 254)}.${_rnd(0, 254)}.${_rnd(0, 254)}.${_rnd(1, 254)}`;
       case EntityType.MAC_ADDRESS:
@@ -89,30 +106,19 @@ export class SyntheticEngine {
           .birthdate({ min: 18, max: 90, mode: "age" })
           .toISOString()
           .slice(0, 10);
-      case EntityType.PERSON_NAME:
+      case EntityType.PERSON:
         return faker.person.fullName();
       case EntityType.LOCATION:
         return faker.location.city();
+      case EntityType.ADDRESS:
+        return faker.location.streetAddress();
+      case EntityType.ZIP_CODE:
+        return faker.location.zipCode("#####");
       case EntityType.ORGANIZATION:
         return faker.company.name();
-      case EntityType.API_KEY:
-      case EntityType.SECRET_KEY:
-      case EntityType.OAUTH_TOKEN:
-        return `[REDACTED_KEY_${n}]`;
-      case EntityType.JWT_TOKEN:
-        return `[REDACTED_JWT_${n}]`;
-      case EntityType.PRIVATE_KEY:
-        return `[REDACTED_PRIVATE_KEY_${n}]`;
-      case EntityType.DATABASE_URL:
-        return `[REDACTED_DB_URL_${n}]`;
-      case EntityType.AWS_KEY:
-        return `[REDACTED_AWS_KEY_${n}]`;
-      case EntityType.PASSWORD:
-        return `[REDACTED_PASSWORD_${n}]`;
-      case EntityType.CRYPTO_ADDRESS:
-        return `[REDACTED_WALLET_${n}]`;
       default:
-        return `[${type}_${n}]`;
+        // No convincing fake (IBAN, passport, wallet, ...): use a placeholder.
+        return this._placeholder(type, counters);
     }
   }
 
@@ -137,11 +143,12 @@ function _fakeLuhnCard(): string {
   const digits = [4];
   for (let i = 0; i < 14; i++) digits.push(_rnd(0, 9));
 
-  // Calculate Luhn check digit
+  // Luhn check digit: once it is appended, the payload's rightmost digit sits
+  // second from the right, so it (and every other digit leftwards) is doubled.
   let sum = 0;
   for (let i = digits.length - 1; i >= 0; i--) {
     let d = digits[i]!;
-    if ((digits.length - i) % 2 === 0) {
+    if ((digits.length - i) % 2 === 1) {
       d *= 2;
       if (d > 9) d -= 9;
     }
