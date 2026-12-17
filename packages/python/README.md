@@ -20,7 +20,7 @@ pip install "ai-prompt-sanitizer[all]"
 
 | Extra          | Adds                     | Typical use                                    |
 | -------------- | ------------------------ | ---------------------------------------------- |
-| `nlp`          | `transformers` + `torch` | NER in SMART/FULL mode                         |
+| `nlp`          | `onnxruntime`, `tiktoken`, `numpy`, `huggingface_hub` | NER in SMART/FULL mode (no PyTorch) |
 | `synthetic`    | `faker`                  | realistic fake replacements                    |
 | `integrations` | framework / SDK adapters | LangChain, LlamaIndex, OpenAI, FastAPI, Django |
 | `all`          | all extras               | full feature set                               |
@@ -46,7 +46,7 @@ for entity in result.entities:
 | Mode         | Pipeline                                  | Dependencies                | Notes                              |
 | ------------ | ----------------------------------------- | --------------------------- | ---------------------------------- |
 | `Mode.FAST`  | regex + secret detectors                  | none                        | sub-ms, stdlib only                |
-| `Mode.SMART` | FAST + Piiranha NER                       | `prompt-sanitizer[nlp]`     | lazy-loads on first call           |
+| `Mode.SMART` | FAST + OpenAI Privacy Filter (local NER)  | `ai-prompt-sanitizer[nlp]`  | lazy-loads on first call           |
 | `Mode.FULL`  | SMART + synthetic replacement + audit log | usually `nlp` + `synthetic` | best for compliance-oriented flows |
 
 ### FAST mode
@@ -71,16 +71,44 @@ Use FAST for prompt pre-processing, log scrubbing, middleware guards, CI checks,
 from prompt_sanitizer import Sanitizer, Mode
 
 s = Sanitizer(mode=Mode.SMART)
-result = s.sanitize(
-    "Alice from Acme Corp met us in Berlin on 2025-02-14. Email alice@acme.example."
-)
+result = s.sanitize("Hi, I'm Alice Walker and I live at 221B Baker Street, London NW1 6XE.")
 
 print(result.text)
-for entity in result.entities:
-    print(entity.entity_type, entity.value, entity.confidence)
+# Hi, I'm [PERSON_1] and I live at [ADDRESS_1].
 ```
 
-Use SMART when prompts contain free-form prose with names, organizations, dates, or locations that regexes alone may miss.
+SMART adds [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)
+(Apache-2.0), a token classifier for PII, run on the CPU with ONNX Runtime.
+It finds what patterns cannot: names, street addresses, private dates,
+account numbers and secrets written in prose, plus emails, phone numbers and
+URLs. Pattern matches still win where both fire, because validated patterns
+outrank the model (model confidences are capped at 0.9).
+
+- **Download:** the q4 weights (about 0.9 GB) come from the Hugging Face Hub on
+  the first SMART call, at a pinned revision, into the normal Hugging Face
+  cache (`HF_HOME`). Later runs load from disk; `HF_HUB_OFFLINE=1` works once
+  the files are cached.
+- **Speed and memory:** about 20–100 ms for a short prompt on a laptop CPU;
+  long inputs run in 512-token windows, so memory stays around 1.3 GB.
+- **Scope:** the model does not tag organizations or public places, so
+  `ORGANIZATION` and `LOCATION` are not reported. It is trained mainly on
+  English.
+
+Configure it with `NEREngine` and pass it in; share one engine to load the
+model once:
+
+```python
+from prompt_sanitizer import Mode, NEREngine, Sanitizer
+
+ner = NEREngine(
+    dtype="q4",           # "q4" (default), "q4f16", "quantized", "fp16", "fp32"
+    model_dir=None,       # or a local copy of the model repo (tokenizer.json + onnx/)
+    threads=None,         # ONNX Runtime intra-op threads
+)
+s = Sanitizer(mode=Mode.SMART, ner=ner)
+```
+
+If the `[nlp]` extra is not installed, SMART warns once and runs as FAST.
 
 ### FULL mode
 
@@ -109,6 +137,7 @@ Sanitizer(
     entities: list[EntityType] | None = None,
     on_detect: str = "redact",
     audit_log: BaseAuditLog | None = None,
+    ner: NEREngine | None = None,
 )
 ```
 
@@ -119,6 +148,7 @@ Sanitizer(
 | `entities`  | `list[EntityType] \| None` | optional allowlist of entity types          |
 | `on_detect` | `str`                      | `"redact"`, `"warn"`, or `"block"`          |
 | `audit_log` | `BaseAuditLog \| None`     | optional audit backend                      |
+| `ner`       | `NEREngine \| None`        | configured NER engine for SMART / FULL      |
 
 | Method           | Signature                                                               | Description                                 |
 | ---------------- | ----------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------- |
@@ -153,7 +183,7 @@ def call_model(prompt: str) -> str:
 | `Mode` value | Meaning                                       |
 | ------------ | --------------------------------------------- |
 | `Mode.FAST`  | regex + secrets, zero deps, sub-ms            |
-| `Mode.SMART` | FAST + Piiranha NER, lazy loads on first call |
+| `Mode.SMART` | FAST + local NER, lazy loads on first call    |
 | `Mode.FULL`  | SMART + synthetic replacement + audit log     |
 
 | `SanitizeResult` attribute | Type                   | Description                         |
@@ -414,7 +444,7 @@ The names are the same in the Python, JavaScript and Ruby packages; the canonica
 | ---------------------------- | -------- |
 | patterns (every mode)         | `EMAIL`, `PHONE`, `SSN`, `CREDIT_CARD`, `IBAN`, `CRYPTO_ADDRESS`, `IP_ADDRESS`, `MAC_ADDRESS`, `URL`, `DATE_OF_BIRTH`, `PASSPORT`, `ZIP_CODE` |
 | secret patterns (every mode)  | `API_KEY`, `JWT`, `BEARER_TOKEN`, `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `PRIVATE_KEY`, `DB_CONNECTION`, `PASSWORD` |
-| local NER (SMART, FULL)       | `PERSON`, `ORGANIZATION`, `LOCATION`, `ADDRESS`, `AGE`, `BANK_ACCOUNT`, `DRIVING_LICENSE`, `MISC` |
+| local NER (SMART, FULL)       | `PERSON`, `ADDRESS`, `BANK_ACCOUNT`, `DATE`, `SECRET`, and also `EMAIL`, `PHONE`, `URL` |
 | your own patterns             | `CUSTOM`, reported under your label (`add_entity`) |
 
 Secrets are always replaced with placeholders (`[API_KEY_1]`), never with fake values. Fake values are used in FULL mode only; FAST and SMART use `[TYPE_N]` placeholders.
@@ -430,7 +460,7 @@ sanitizer.add_entity("DATE", r"\b\d{4}-\d{2}-\d{2}\b")
 ## Operational notes
 
 - FAST mode is stdlib-only.
-- SMART lazy-loads NER on first use.
+- SMART lazy-loads the NER model on first use (a one-time ~0.9 GB download).
 - FULL is the best fit for synthetic replacement plus audit.
 - `sanitize()` is for one-shot calls.
 - `session()` is for reversible multi-turn workflows.

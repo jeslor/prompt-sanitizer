@@ -35,6 +35,7 @@
     { "name": "PRIVATE_KEY",     "group": "secret",    "description": "PEM private key" },
     { "name": "DB_CONNECTION",   "group": "secret",    "description": "Database connection string" },
     { "name": "PASSWORD",        "group": "secret",    "description": "Password" },
+    { "name": "SECRET",          "group": "secret",    "description": "Other credential or secret value (NER)" },
 
     { "name": "DATE",            "group": "temporal",  "description": "Any date (not detected by default; register it with add_entity if you need it)" },
 
@@ -43,7 +44,7 @@
   ],
   "placeholderOnly": [
     "API_KEY", "JWT", "BEARER_TOKEN", "AWS_ACCESS_KEY", "AWS_SECRET_KEY",
-    "PRIVATE_KEY", "DB_CONNECTION", "PASSWORD", "CUSTOM"
+    "PRIVATE_KEY", "DB_CONNECTION", "PASSWORD", "SECRET", "CUSTOM"
   ],
   "legacyAliases": {
     "$comment": "Old JavaScript enum names, kept as deprecated aliases of the canonical name.",

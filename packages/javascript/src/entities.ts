@@ -45,6 +45,7 @@ export enum EntityType {
   PRIVATE_KEY = "PRIVATE_KEY",
   DB_CONNECTION = "DB_CONNECTION",
   PASSWORD = "PASSWORD",
+  SECRET = "SECRET",
 
   // ── Temporal ──────────────────────────────────────────────────────────────
   /** Not detected by default — register a pattern with `addEntity`. */

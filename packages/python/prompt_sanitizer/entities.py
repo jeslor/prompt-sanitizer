@@ -48,6 +48,7 @@ class EntityType(str, Enum):
     PRIVATE_KEY = "PRIVATE_KEY"
     DB_CONNECTION = "DB_CONNECTION"
     PASSWORD = "PASSWORD"
+    SECRET = "SECRET"
 
     # ── Temporal ────────────────────────────────────────────────────────────
     DATE = "DATE"

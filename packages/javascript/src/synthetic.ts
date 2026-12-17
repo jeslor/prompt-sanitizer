@@ -46,6 +46,7 @@ export const PLACEHOLDER_ONLY_TYPES: ReadonlySet<EntityType> = new Set([
   EntityType.PRIVATE_KEY,
   EntityType.DB_CONNECTION,
   EntityType.PASSWORD,
+  EntityType.SECRET,
   EntityType.CUSTOM,
 ]);
 

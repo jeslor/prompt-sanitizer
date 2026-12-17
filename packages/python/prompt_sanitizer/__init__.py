@@ -24,6 +24,7 @@ Decorator guard::
 """
 
 from .audit import AuditEvent, BaseAuditLog, MemoryAuditLog, SQLiteAuditLog
+from .engines.ner_engine import NEREngine
 from .entities import EntityType
 from .exceptions import (
     MissingDependencyError,
@@ -51,6 +52,7 @@ __version__ = "1.1.0"
 __all__ = [
     "Sanitizer",
     "Session",
+    "NEREngine",
     "Mode",
     "EntityType",
     "SanitizeResult",

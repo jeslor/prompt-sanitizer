@@ -1,146 +1,208 @@
 """
 NER Engine — Layer 2 of prompt-sanitizer (optional, Mode.SMART / Mode.FULL).
 
-Lazy-loads the Piiranha mDeBERTa-v3 model (iiiorg/piiranha-v1) from
-HuggingFace on first use.  The model is cached at
-~/.prompt-sanitizer/models/ and never re-downloaded.
+Runs the OpenAI Privacy Filter model (``openai/privacy-filter``, Apache-2.0)
+on CPU with ONNX Runtime. No PyTorch.
+
+* Detects people, addresses, emails, phone numbers, URLs, private dates,
+  account numbers and secrets in context.
+* The model files (q4 weights by default, about 0.9 GB) are downloaded from
+  the Hugging Face Hub on first use, at a pinned revision, into the normal
+  Hugging Face cache (``HF_HOME``). Pass ``model_dir`` to load a local copy
+  instead (for example on an air-gapped machine).
 
 Requires: pip install ai-prompt-sanitizer[nlp]
 """
 from __future__ import annotations
 
-import os
+import json
+import threading
+import warnings
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from ..entities import EntityType
 from ..exceptions import MissingDependencyError
 from ..result import DetectedEntity
-
-if TYPE_CHECKING:
-    pass
-
-# ---------------------------------------------------------------------------
-# HuggingFace model ID and local cache location
-# ---------------------------------------------------------------------------
-
-_MODEL_ID = "iiiorg/piiranha-v1-detect-personal-information"
-_CACHE_DIR = Path.home() / ".prompt-sanitizer" / "models"
-
-# ---------------------------------------------------------------------------
-# Map Piiranha label names → our EntityType
-# ---------------------------------------------------------------------------
-
-_LABEL_MAP: dict[str, EntityType] = {
-    "I-GIVENNAME": EntityType.PERSON,
-    "B-GIVENNAME": EntityType.PERSON,
-    "I-SURNAME": EntityType.PERSON,
-    "B-SURNAME": EntityType.PERSON,
-    "I-USERNAME": EntityType.PERSON,
-    "B-USERNAME": EntityType.PERSON,
-    "I-EMAIL": EntityType.EMAIL,
-    "B-EMAIL": EntityType.EMAIL,
-    "I-TELEPHONENUM": EntityType.PHONE,
-    "B-TELEPHONENUM": EntityType.PHONE,
-    "I-IDNUM": EntityType.SSN,
-    "B-IDNUM": EntityType.SSN,
-    "I-CREDITCARDNUMBER": EntityType.CREDIT_CARD,
-    "B-CREDITCARDNUMBER": EntityType.CREDIT_CARD,
-    "I-DRIVERLICENSENUM": EntityType.DRIVING_LICENSE,
-    "B-DRIVERLICENSENUM": EntityType.DRIVING_LICENSE,
-    "I-SOCIALNUM": EntityType.SSN,
-    "B-SOCIALNUM": EntityType.SSN,
-    "I-STREET": EntityType.ADDRESS,
-    "B-STREET": EntityType.ADDRESS,
-    "I-CITY": EntityType.ADDRESS,
-    "B-CITY": EntityType.ADDRESS,
-    "I-STATE": EntityType.ADDRESS,
-    "B-STATE": EntityType.ADDRESS,
-    "I-ZIPCODE": EntityType.ZIP_CODE,
-    "B-ZIPCODE": EntityType.ZIP_CODE,
-    "I-PASSWORD": EntityType.API_KEY,
-    "B-PASSWORD": EntityType.API_KEY,
-    "I-IP": EntityType.IP_ADDRESS,
-    "B-IP": EntityType.IP_ADDRESS,
-    "I-URL": EntityType.URL,
-    "B-URL": EntityType.URL,
-}
+from . import _privacy_filter as pf
 
 
 class NEREngine:
     """
-    Wraps the Piiranha transformer model for context-aware PII detection.
+    Context-aware PII detection with the OpenAI Privacy Filter model.
 
-    The model is loaded lazily — only when detect() is first called.
+    The model is loaded lazily on the first :meth:`detect` call, then shared:
+    ``detect`` is safe to call from several threads.
+
+    Parameters
+    ----------
+    dtype:
+        Weight format: ``"q4"`` (default, ~0.9 GB), ``"q4f16"``,
+        ``"quantized"`` (int8), ``"fp16"`` or ``"fp32"``.
+    model_dir:
+        A local directory laid out like the model repository (``tokenizer.json``
+        and ``onnx/…``). Skips the download.
+    revision:
+        Hub revision to download. Defaults to the revision this release was
+        tested with.
+    cache_dir:
+        Hugging Face cache directory override.
+    threads:
+        ONNX Runtime intra-op threads (default: ONNX Runtime's choice).
     """
 
-    def __init__(self) -> None:
-        self._pipeline: Any | None = None
-        self._loaded = False
+    def __init__(
+        self,
+        *,
+        dtype: str = pf.DEFAULT_DTYPE,
+        model_dir: str | Path | None = None,
+        revision: str = pf.MODEL_REVISION,
+        cache_dir: str | Path | None = None,
+        threads: int | None = None,
+    ) -> None:
+        if dtype not in pf.DTYPE_FILES:
+            raise ValueError(
+                f"Unknown dtype {dtype!r}; expected one of {sorted(pf.DTYPE_FILES)}"
+            )
+        self.dtype = dtype
+        self.model_dir = Path(model_dir) if model_dir is not None else None
+        self.revision = revision
+        self.cache_dir = cache_dir
+        self.threads = threads
+        self._session: Any = None
+        self._encoding: Any = None
+        self._np: Any = None
+        self._lock = threading.Lock()
+        self._warned = False
+
+    # ── Loading ─────────────────────────────────────────────────────────────
+
+    def _file(self, name: str) -> str:
+        if self.model_dir is not None:
+            path = self.model_dir / name
+            if not path.is_file():
+                raise FileNotFoundError(f"Privacy Filter file not found: {path}")
+            return str(path)
+        try:
+            from huggingface_hub import hf_hub_download
+        except ImportError as err:
+            raise MissingDependencyError("huggingface_hub", "nlp") from err
+        return hf_hub_download(
+            pf.MODEL_REPO,
+            name,
+            revision=self.revision,
+            cache_dir=str(self.cache_dir) if self.cache_dir is not None else None,
+        )
 
     def _ensure_loaded(self) -> None:
-        if self._loaded:
+        if self._session is not None:
             return
+        with self._lock:
+            if self._session is not None:
+                return
+            try:
+                import numpy as np
+                import onnxruntime as ort
+                import tiktoken
+            except ImportError as err:
+                raise MissingDependencyError(err.name or "onnxruntime", "nlp") from err
 
-        try:
-            from transformers import pipeline  # type: ignore[import]
-        except ImportError as err:
-            raise MissingDependencyError("transformers", "nlp") from err
+            encoding = _load_encoding(tiktoken, self._file(pf.TOKENIZER_FILE))
+            graph, *data = pf.DTYPE_FILES[self.dtype]
+            graph_path = self._file(graph)
+            for name in data:  # external weights must sit next to the graph
+                self._file(name)
 
-        os.makedirs(_CACHE_DIR, exist_ok=True)
+            options = ort.SessionOptions()
+            if self.threads is not None:
+                options.intra_op_num_threads = self.threads
+            session = ort.InferenceSession(
+                graph_path, options, providers=["CPUExecutionProvider"]
+            )
+            self._np = np
+            self._encoding = encoding
+            self._session = session
 
-        self._pipeline = pipeline(
-            task="token-classification",
-            model=_MODEL_ID,
-            aggregation_strategy="simple",
-            cache_dir=str(_CACHE_DIR),
-        )
-        self._loaded = True
+    # ── Detection ───────────────────────────────────────────────────────────
 
     def detect(self, text: str) -> list[DetectedEntity]:
         """
-        Run the NER model on *text* and return a list of DetectedEntity.
+        Run the model on *text* and return the detected entities.
 
-        Falls back to an empty list (with a warning) if the model is not
-        installed — the caller (Sanitizer) degrades to FAST mode silently.
+        Returns an empty list, with a one-time warning, when the ``[nlp]``
+        extra is not installed.
         """
         try:
             self._ensure_loaded()
-        except MissingDependencyError:
-            import warnings
-            warnings.warn(
-                "prompt-sanitizer[nlp] not installed — NER layer skipped. "
-                "Install with: pip install ai-prompt-sanitizer[nlp]",
-                stacklevel=3,
-            )
+        except MissingDependencyError as err:
+            if not self._warned:
+                self._warned = True
+                warnings.warn(
+                    f"NER layer skipped: {err}",
+                    stacklevel=3,
+                )
             return []
 
-        assert self._pipeline is not None  # guaranteed after _ensure_loaded
-        raw: list[dict[str, Any]] = self._pipeline(text)  # type: ignore[operator]
+        ids: list[int] = self._encoding.encode(text, allowed_special="all")
+        if not ids:
+            return []
+        logprobs = self._logprobs(ids)
+        labels = pf.viterbi(logprobs)
+        token_bytes = [self._encoding.decode_single_token_bytes(i) for i in ids]
+        starts, ends = pf.token_char_ranges(token_bytes, text)
 
         entities: list[DetectedEntity] = []
-        for item in raw:
-            label: str = item.get("entity_group", item.get("entity", ""))
-            entity_type = _LABEL_MAP.get(label)
-            if entity_type is None:
-                continue
-
-            start: int = item["start"]
-            end: int = item["end"]
-            score: float = float(item["score"])
-
-            # Recover exact original text using char offsets (handles sub-word tokens)
-            original = text[start:end]
-
+        for cat, a, z, ts, te in pf.char_spans(pf.labels_to_spans(labels), starts, ends, text):
             entities.append(
                 DetectedEntity(
-                    entity_type=entity_type,
-                    original=original,
-                    start=start,
-                    end=end,
-                    confidence=round(score, 4),
+                    entity_type=pf.ENTITY_MAP[cat],
+                    original=text[a:z],
+                    start=a,
+                    end=z,
+                    confidence=pf.span_confidence(logprobs, labels, ts, te),
                     layer="ner",
                 )
             )
-
         return entities
+
+    def _logprobs(self, ids: list[int]) -> list[list[float]]:
+        """Per-token log-softmax scores, computed window by window."""
+        np = self._np
+        rows: list[list[float]] = []
+        for lo, a, z, hi in pf.windows(len(ids)):
+            x = np.asarray([ids[lo:hi]], dtype=np.int64)
+            (logits,) = self._session.run(
+                ["logits"], {"input_ids": x, "attention_mask": np.ones_like(x)}
+            )
+            core = logits[0, a - lo : z - lo].astype(np.float64)
+            core = core - core.max(axis=-1, keepdims=True)
+            core = core - np.log(np.exp(core).sum(axis=-1, keepdims=True))
+            rows.extend(core.tolist())
+        return rows
+
+
+def _load_encoding(tiktoken: Any, tokenizer_json: str) -> Any:
+    """
+    Build the model's o200k tokenizer from its ``tokenizer.json``.
+
+    Same ids as ``tiktoken.get_encoding("o200k_base")``, without tiktoken's
+    separate download: the vocabulary ships with the model.
+    """
+    with open(tokenizer_json, encoding="utf-8") as fh:
+        spec = json.load(fh)
+    byte_of = {ch: b for b, ch in pf.bytes_to_unicode().items()}
+    ranks = {
+        bytes(byte_of[ch] for ch in token): rank
+        for token, rank in spec["model"]["vocab"].items()
+    }
+    special = {t["content"]: t["id"] for t in spec.get("added_tokens", [])}
+    pattern = next(
+        p["pattern"]["Regex"]
+        for p in spec["pre_tokenizer"]["pretokenizers"]
+        if p.get("type") == "Split"
+    )
+    return tiktoken.Encoding(
+        name="privacy-filter-o200k",
+        pat_str=pattern,
+        mergeable_ranks=ranks,
+        special_tokens=special,
+    )

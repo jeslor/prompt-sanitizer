@@ -40,6 +40,7 @@ module PromptSanitizer
     PRIVATE_KEY    = :private_key
     DB_CONNECTION  = :db_connection
     PASSWORD       = :password
+    SECRET         = :secret
 
     # ── Temporal ──────────────────────────────────────────────────────────
     # Not detected by default — register a pattern with #add_pattern.

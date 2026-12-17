@@ -73,7 +73,8 @@ class Sanitizer:
     ----------
     mode:
         ``Mode.FAST``  — regex + secrets only (default, zero ML deps).
-        ``Mode.SMART`` — adds Piiranha NER for names & context PII.
+        ``Mode.SMART`` — adds the OpenAI Privacy Filter model (local, ONNX)
+        for names, addresses and other PII that needs context.
         ``Mode.FULL``  — SMART + synthetic replacements + audit logging.
     locale:
         BCP-47 locale string used by the synthetic engine (e.g. ``"en_US"``).
@@ -86,6 +87,10 @@ class Sanitizer:
     audit_log:
         Optional ``BaseAuditLog`` instance.  If ``None``, a ``MemoryAuditLog``
         is created when ``mode=Mode.FULL``; ignored otherwise.
+    ner:
+        A configured :class:`~prompt_sanitizer.engines.ner_engine.NEREngine`
+        (weight format, local model directory, threads) for SMART / FULL mode.
+        Share one engine between sanitizers to load the model once.
     """
 
     def __init__(
@@ -95,6 +100,7 @@ class Sanitizer:
         entities: list[EntityType] | None = None,
         on_detect: str = "redact",
         audit_log: BaseAuditLog | None = None,
+        ner: NEREngine | None = None,
     ) -> None:
         self.mode = mode
         self.locale = locale
@@ -109,7 +115,9 @@ class Sanitizer:
         self._secrets = SecretsEngine()
 
         # Optional NER (lazy-loads on first SMART/FULL call)
-        self._ner: NEREngine | None = NEREngine() if mode in (Mode.SMART, Mode.FULL) else None
+        self._ner: NEREngine | None = (
+            (ner or NEREngine()) if mode in (Mode.SMART, Mode.FULL) else None
+        )
 
         # Synthetic engine: fake values in FULL mode, placeholders otherwise
         self._synthetic = SyntheticEngine(locale=locale)

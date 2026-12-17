@@ -21,3 +21,20 @@ jobs:
       # and fails if a runtime's generated table differs from it.
       - name: Check generated pattern tables
         run: node scripts/generate-patterns.mjs --check
+
+  ner-spec:
+    name: NER decoder cases are up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # spec/ner.json is generated from a port of OpenAI's reference decoder.
+      - name: Regenerate spec/ner.json and compare
+        run: |
+          pip install numpy
+          python scripts/generate-ner-spec.py "$RUNNER_TEMP/ner.json"
+          diff -u spec/ner.json "$RUNNER_TEMP/ner.json"

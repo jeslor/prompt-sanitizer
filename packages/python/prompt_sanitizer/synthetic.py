@@ -40,6 +40,7 @@ PLACEHOLDER_ONLY_TYPES: frozenset[EntityType] = frozenset({
     EntityType.PRIVATE_KEY,
     EntityType.DB_CONNECTION,
     EntityType.PASSWORD,
+    EntityType.SECRET,
     EntityType.CUSTOM,
 })
 

@@ -26,7 +26,7 @@ module PromptSanitizer
     # (placeholderOnly in spec/entities.json).
     PLACEHOLDER_ONLY_TYPES = %i[
       api_key jwt bearer_token aws_access_key aws_secret_key private_key
-      db_connection password custom
+      db_connection password secret custom
     ].freeze
 
     CHARS_ALPHA_NUM = ("a".."z").to_a + ("A".."Z").to_a + ("0".."9").to_a
