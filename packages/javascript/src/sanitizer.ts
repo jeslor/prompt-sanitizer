@@ -8,7 +8,7 @@ import { EntityType } from "./entities.js";
 import { PIIDetectedError } from "./exceptions.js";
 import { RegexEngine } from "./engines/regex-engine.js";
 import { SecretsEngine } from "./engines/secrets-engine.js";
-import { NerEngine } from "./engines/ner-engine.js";
+import { NerEngine, type NerEngineOptions } from "./engines/ner-engine.js";
 import { SyntheticEngine } from "./synthetic.js";
 import { Vault } from "./vault.js";
 import { Mode } from "./modes.js";
@@ -40,7 +40,12 @@ export interface SanitizerOptions {
   onDetect?: OnDetect;
   /** Provide a custom AuditLog, or pass `true` to use a default MemoryAuditLog. */
   auditLog?: AuditLog | boolean;
-  /** Override the NER model used in Mode.SMART / Mode.FULL. */
+  /**
+   * NER for Mode.SMART / Mode.FULL: an engine to share between sanitizers
+   * (the model loads once), or options for a new one (dtype, device, model).
+   */
+  ner?: NerEngine | NerEngineOptions;
+  /** Hugging Face id or path of a Privacy Filter checkpoint. Shorthand for `ner: { model }`. */
   nerModel?: string;
   /** If true, silently skip NER when @huggingface/transformers is not installed. Default: true. */
   nerSilent?: boolean;
@@ -103,10 +108,14 @@ export class Sanitizer {
 
     // NER engine is only created for SMART / FULL modes
     if (this._mode === Mode.SMART || this._mode === Mode.FULL) {
-      this._nerEngine = new NerEngine({
-        ...(options.nerModel !== undefined ? { model: options.nerModel } : {}),
-        silent: options.nerSilent ?? true,
-      });
+      this._nerEngine =
+        options.ner instanceof NerEngine
+          ? options.ner
+          : new NerEngine({
+              ...(options.nerModel !== undefined ? { model: options.nerModel } : {}),
+              silent: options.nerSilent ?? true,
+              ...options.ner,
+            });
     } else {
       this._nerEngine = null;
     }

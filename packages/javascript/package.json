@@ -119,11 +119,10 @@
     "prepublishOnly": "npm run build && npm run check:exports"
   },
   "optionalDependencies": {
-    "@faker-js/faker": "^9.0.0",
-    "@huggingface/transformers": "^3.0.0"
+    "@faker-js/faker": "^9.0.0"
   },
   "peerDependencies": {
-    "@huggingface/transformers": ">=3.0.0"
+    "@huggingface/transformers": ">=4.2.0"
   },
   "peerDependenciesMeta": {
     "@huggingface/transformers": {
@@ -132,7 +131,7 @@
   },
   "devDependencies": {
     "@faker-js/faker": "^9.0.0",
-    "@huggingface/transformers": "^4.2.0",
+    "@huggingface/transformers": "^4.3.2",
     "ai": "^7.1.9",
     "tsup": "^8.0.0",
     "typescript": "^5.4.0",

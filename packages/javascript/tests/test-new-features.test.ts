@@ -8,11 +8,17 @@
 import { describe, it, expect, vi } from "vitest";
 
 // Mock @huggingface/transformers so Mode.FULL tests don't trigger real model downloads
+// A model that finds nothing, so FULL mode runs without a download.
 vi.mock("@huggingface/transformers", () => ({
-  pipeline: vi.fn().mockResolvedValue(
-    Object.assign(vi.fn().mockResolvedValue([]), { dispose: vi.fn() })
-  ),
-  env: { useBrowserCache: true },
+  Tensor: class {},
+  AutoTokenizer: {
+    from_pretrained: vi.fn().mockResolvedValue(
+      Object.assign(() => ({ input_ids: { data: new BigInt64Array(0) } }), { get_vocab: () => new Map() }),
+    ),
+  },
+  AutoModelForTokenClassification: {
+    from_pretrained: vi.fn().mockResolvedValue(Object.assign(vi.fn(), { dispose: vi.fn() })),
+  },
 }));
 
 import { AuditLog } from "../src/audit.js";

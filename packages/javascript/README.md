@@ -17,7 +17,7 @@ Base install:
 npm install prompt-sanitizer
 ```
 
-Optional NER for `Mode.SMART` / `Mode.FULL`:
+Optional NER for `Mode.SMART` / `Mode.FULL` (transformers.js 4.2 or later):
 
 ```bash
 npm install prompt-sanitizer @huggingface/transformers
@@ -93,11 +93,12 @@ console.log(result.entities.map((e) => e.entityType));
 
 ```ts
 import { Mode, Sanitizer } from "prompt-sanitizer";
-const sanitizer = new Sanitizer({ mode: Mode.SMART, nerSilent: true });
+const sanitizer = new Sanitizer({ mode: Mode.SMART });
 const result = await sanitizer.sanitize(
-  "Alice from Acme Corp is meeting in Nairobi tomorrow.",
+  "Hi, I'm Alice Walker and I live at 221B Baker Street, London NW1 6XE.",
 );
-console.log(result.entities);
+console.log(result.text);
+// Hi, I'm [PERSON_1] and I live at [ADDRESS_1].
 ```
 
 ### `Mode.FULL`
@@ -115,27 +116,42 @@ In `Mode.FULL`, if `@faker-js/faker` is installed, replacements are realistic fa
 
 ## NER / `Mode.SMART`
 
-Default model:
+SMART adds [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)
+(Apache-2.0), a token classifier for PII, run in-process by transformers.js
+on ONNX Runtime (Node.js or the browser). It finds what patterns cannot:
+names, street addresses, private dates, account numbers and secrets written
+in prose, plus emails, phone numbers and URLs. Where a pattern and the model
+both match, the validated pattern wins (model confidences are capped at 0.9).
 
-```txt
-Xenova/bert-base-NER
-```
+- **Download:** the q4 weights (about 0.9 GB) are fetched on first use, at a
+  pinned revision, into transformers.js's cache (`env.cacheDir`; by default
+  `node_modules/@huggingface/transformers/.cache`). Set `env.cacheDir` to keep
+  them somewhere that survives reinstalls, or `env.localModelPath` with
+  `env.allowRemoteModels = false` to load a local copy.
+- **Speed:** roughly 50–150 ms for a short prompt on a laptop CPU with
+  transformers.js 4.3 (older 4.x releases bundle a slower ONNX Runtime); long
+  inputs run in 512-token windows.
+- **Scope:** the model does not tag organizations or public places, so
+  `ORGANIZATION` and `LOCATION` are not reported. It is trained mainly on
+  English.
+- **Missing dependency:** with `nerSilent: true` (the default) SMART warns once
+  and runs as FAST; `nerSilent: false` throws instead.
 
-Notes:
-
-- first use downloads the model once (~65 MB)
-- the model is cached after download
-- `nerSilent: true` falls back cleanly if transformers is missing
-- `nerSilent: false` throws instead of silently falling back
-
-Override the model:
+Options, or a shared engine so the model loads once:
 
 ```ts
-const sanitizer = new Sanitizer({
-  mode: Mode.SMART,
-  nerModel: "Xenova/bert-base-NER",
-  nerSilent: false,
+import { Mode, NerEngine, Sanitizer } from "prompt-sanitizer";
+
+const ner = new NerEngine({
+  dtype: "q4",        // "q4" (default), "q4f16", "quantized", "fp16", "fp32"
+  device: "webgpu",   // optional; passed to transformers.js
+  // model: "me/fine-tuned-privacy-filter",  // a compatible checkpoint
 });
+const a = new Sanitizer({ mode: Mode.SMART, ner });
+const b = new Sanitizer({ mode: Mode.FULL, ner });
+
+// or inline options:
+const c = new Sanitizer({ mode: Mode.SMART, ner: { dtype: "q4f16" } });
 ```
 
 Free model memory:
@@ -411,6 +427,7 @@ interface SanitizerOptions {
   entities?: EntityType[];
   onDetect?: "redact" | "warn" | "block";
   auditLog?: AuditLog | boolean;
+  ner?: NerEngine | NerEngineOptions; // { model, revision, dtype, device, silent }
   nerModel?: string;
   nerSilent?: boolean;
 }
@@ -515,7 +532,7 @@ The names are the same in the Python, JavaScript and Ruby packages; the canonica
 | ---------------------------- | -------- |
 | patterns (every mode)         | `EMAIL`, `PHONE`, `SSN`, `CREDIT_CARD`, `IBAN`, `CRYPTO_ADDRESS`, `IP_ADDRESS`, `MAC_ADDRESS`, `URL`, `DATE_OF_BIRTH`, `PASSPORT`, `ZIP_CODE` |
 | secret patterns (every mode)  | `API_KEY`, `JWT`, `BEARER_TOKEN`, `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `PRIVATE_KEY`, `DB_CONNECTION`, `PASSWORD` |
-| local NER (SMART, FULL)       | `PERSON`, `ORGANIZATION`, `LOCATION`, `ADDRESS`, `AGE`, `BANK_ACCOUNT`, `DRIVING_LICENSE`, `MISC` |
+| local NER (SMART, FULL)       | `PERSON`, `ADDRESS`, `BANK_ACCOUNT`, `DATE`, `SECRET`, and also `EMAIL`, `PHONE`, `URL` |
 | your own patterns             | `CUSTOM`, reported under your `label` (`addEntity`) |
 
 Secrets are always replaced with placeholders (`[API_KEY_1]`), never with fake values. Fake values are used in FULL mode only; FAST and SMART use `[TYPE_N]` placeholders.
@@ -532,7 +549,7 @@ The 1.1 names `PERSON_NAME`, `JWT_TOKEN`, `DATABASE_URL`, `AWS_KEY`, `OAUTH_TOKE
 ## Notes
 
 - FAST is the best default for latency-sensitive paths
-- SMART and FULL lazy-load NER on first use
+- SMART and FULL lazy-load the NER model on first use (a one-time ~0.9 GB download)
 - `await sanitizer.dispose()` releases NER model memory
 - missing `@faker-js/faker` does not break sanitization
 - session-based flows are the safest way to preserve meaning across model calls
