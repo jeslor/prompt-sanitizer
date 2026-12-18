@@ -4,8 +4,9 @@ PromptSanitizer.configure do |config|
   # Detection mode:
   #   :fast  — regex + secrets patterns only. Zero ML deps. Best for production
   #            where latency matters and NER is not required. (default)
-  #   :smart — adds NER via the `informers` gem (distilbert-NER, ~66 MB).
-  #            Catches names, orgs, and locations missed by regex alone.
+  #   :smart — adds local NER with OpenAI Privacy Filter (gems `onnxruntime`
+  #            and `tokenizers`; ~0.9 GB model downloaded once). Catches names,
+  #            street addresses and other PII that patterns miss.
   #   :full  — SMART + in-memory audit log. Every detection event is recorded
   #            (hashed, never raw PII) for compliance export.
   config.mode = :fast
@@ -14,12 +15,10 @@ PromptSanitizer.configure do |config|
   # e.g. "en", "fr", "de", "es", "ja"
   config.locale = "en"
 
-  # NER backend — used only when mode is :smart or :full.
-  #   :informers — distilbert-NER (ONNX, int8, ~66 MB). Downloads once to
-  #                ~/.cache/huggingface/ on first call. Recommended.
-  #   :mitie     — MITIE C++ library (~600 MB model). Faster than informers
-  #                but requires a separate model file and the `mitie` gem.
-  config.ner_backend = :informers
+  # NER options — used only when mode is :smart or :full. The model is
+  # downloaded into the Hugging Face cache (HF_HOME) on first use; point
+  # model_dir at a local copy to run without network access.
+  # config.ner = { dtype: :q4, model_dir: nil, threads: nil }
 
   # Optional: supply a custom audit log backend (must inherit from
   # PromptSanitizer::Audit::Base). When nil, a MemoryAuditLog is used

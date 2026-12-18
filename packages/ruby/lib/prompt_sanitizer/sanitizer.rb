@@ -25,8 +25,11 @@ module PromptSanitizer
     # @param entities   [Array<Symbol>, nil]  whitelist; nil = all
     # @param on_detect  [Symbol]  :redact (default), :warn, :block
     # @param audit_log  [Audit::Base, nil]  custom audit backend
-    # @param ner_backend [Symbol] :informers (default) or :mitie
-    # @param ner_model   [String] NER model variant
+    # @param ner [Engines::NEREngine, Hash, nil] the NER engine for :smart /
+    #   :full mode: a shared engine, or options for a new one
+    #   (e.g. { dtype: :q4, model_dir: "/models/privacy-filter" })
+    # @param ner_backend [nil] deprecated and ignored
+    # @param ner_model   [nil] deprecated and ignored
     # @param vault_store [VaultStore::Base, nil] default store used by
     #   #session when no explicit +store:+ is given
     # rubocop:disable Metrics/ParameterLists
@@ -36,8 +39,9 @@ module PromptSanitizer
       entities: nil,
       on_detect: :redact,
       audit_log: nil,
-      ner_backend: :informers,
-      ner_model: "distilbert",
+      ner: nil,
+      ner_backend: nil,
+      ner_model: nil,
       vault_store: nil
     )
       # rubocop:enable Metrics/ParameterLists
@@ -52,7 +56,8 @@ module PromptSanitizer
 
       @regex   = Engines::RegexEngine.new
       @secrets = Engines::SecretsEngine.new
-      @ner     = mode == :fast ? nil : Engines::NEREngine.new(backend: ner_backend, model: ner_model)
+      Engines::NEREngine.deprecated_backend(ner_backend, ner_model)
+      @ner     = mode == :fast ? nil : _ner_engine(ner)
 
       @synthetic   = SyntheticEngine.new(locale: locale)
       @vault_store = vault_store
@@ -69,6 +74,10 @@ module PromptSanitizer
 
     # @return [Audit::Base, nil]
     attr_reader :audit
+
+    # @return [Engines::NEREngine, nil] the NER engine (nil in :fast mode);
+    #   pass it as +ner:+ to share one loaded model between sanitizers
+    attr_reader :ner
 
     # ── Public API ─────────────────────────────────────────────────────────────
 
@@ -194,6 +203,16 @@ module PromptSanitizer
     end
 
     private
+
+    def _ner_engine(ner)
+      case ner
+      when Engines::NEREngine then ner
+      when nil then Engines::NEREngine.new
+      when Hash then Engines::NEREngine.new(**ner.transform_keys(&:to_sym))
+      else
+        raise ConfigurationError, "ner: must be a PromptSanitizer::Engines::NEREngine, a Hash of options, or nil"
+      end
+    end
 
     # The vault's replacement for +entity+, creating one if needed: a Faker
     # value in :full mode, a numbered placeholder otherwise.

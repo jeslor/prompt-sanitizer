@@ -28,7 +28,8 @@ module PromptSanitizer
         say "  1. Review config/initializers/prompt_sanitizer.rb"
         say "  2. Choose a mode: :fast (default), :smart (+ NER), or :full (+ audit log)"
         say "  3. For :smart/:full mode, add to your Gemfile:"
-        say '       gem "informers", ">= 1.3"   # downloads distilbert-NER (~66 MB on first run)'
+        say '       gem "onnxruntime", ">= 0.11"'
+        say '       gem "tokenizers",  ">= 0.7"   # OpenAI Privacy Filter (~0.9 GB on first run)'
         say ""
         say "  Full docs: https://github.com/jeslor/prompt-sanitizer/tree/main/packages/ruby"
         say ""

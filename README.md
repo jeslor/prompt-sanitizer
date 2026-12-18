@@ -14,7 +14,7 @@
 
 Privacy-first PII sanitization for LLM pipelines — **Python, TypeScript/JavaScript, and Ruby from one monorepo**.
 
-`prompt sanitizer` runs **entirely in-process**: no cloud calls, no telemetry, no outbound dependency on third-party redaction APIs. In FAST mode it stays lean with **zero ML dependencies**. In SMART and FULL modes it adds **fully local NER** for names, addresses and other free-text PII using [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter). The Python and JavaScript packages run the same model and decoder and return the same results. SMART and FULL also add bidirectional deanonymization, synthetic replacements, and audit logging. The Ruby gem brings the same pipeline to Rails and Rack applications with native integrations and zero required runtime dependencies.
+`prompt sanitizer` runs **entirely in-process**: no cloud calls, no telemetry, no outbound dependency on third-party redaction APIs. In FAST mode it stays lean with **zero ML dependencies**. In SMART and FULL modes it adds **fully local NER** for names, addresses and other free-text PII using [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter). All three packages run the same model and decoder and return the same results. SMART and FULL also add bidirectional deanonymization, synthetic replacements, and audit logging. The Ruby gem brings the same pipeline to Rails and Rack applications with native integrations and zero required runtime dependencies.
 
 ---
 
@@ -22,7 +22,7 @@ Privacy-first PII sanitization for LLM pipelines — **Python, TypeScript/JavaSc
 
 - 🛡️ **Local-only by design** — sanitize prompts before they leave your process
 - ⚡ **Sub-millisecond FAST mode** — regex + secrets engine, zero ML deps
-- 🧠 **Local NER in SMART/FULL** — OpenAI Privacy Filter (Apache-2.0) on ONNX Runtime in Python and transformers.js 4 in JS, with no PyTorch. Ruby still uses informers until its next release.
+- 🧠 **Local NER in SMART/FULL** — OpenAI Privacy Filter (Apache-2.0) on ONNX Runtime: `onnxruntime` in Python, transformers.js 4 in JS, the `onnxruntime` gem in Ruby. No PyTorch, and identical results in all three.
 - 🔁 **Bidirectional vault** — anonymize input, send placeholders to the LLM, restore originals in the response
 - 🎭 **Synthetic replacements** — realistic fake names, emails, phones, addresses via Faker instead of blunt `[REDACTED]`
 - 🔐 **Secrets coverage built in** — OpenAI, Anthropic, GitHub, AWS, JWT, DB URLs, private keys, and more
@@ -105,10 +105,9 @@ npm install @faker-js/faker
 gem "prompt-sanitizer"
 bundle install
 
-# SMART / FULL mode — local NER (requires Ruby >= 3.3)
-gem "informers"   # distilbert ONNX — recommended
-# or
-gem "mitie"       # MITIE-based NER — alternative
+# SMART / FULL mode — local NER (OpenAI Privacy Filter)
+gem "onnxruntime"
+gem "tokenizers"
 
 # FULL mode — realistic synthetic replacements
 gem "faker"
@@ -300,7 +299,7 @@ s.session do |sess|
   sess.deanonymize(llm_client.chat(clean))
 end
 
-# 3) SMART mode with NER (requires `gem "informers"`)
+# 3) SMART mode with NER (requires `gem "onnxruntime"` and `gem "tokenizers"`)
 smart  = PromptSanitizer::Sanitizer.new(mode: :smart)
 result = smart.sanitize("My name is Dr. John Smith")
 puts result.entities.map { |e| [e.entity_type, e.original] }
@@ -330,12 +329,13 @@ rails generate prompt_sanitizer:install
 ```ruby
 # config/initializers/prompt_sanitizer.rb
 PromptSanitizer.configure do |config|
-  config.mode           = :smart
-  config.ner_backend    = :informers   # or :mitie
-  config.on_detect      = :redact
-  config.use_middleware = true         # sanitize JSON bodies automatically
-  config.audit_log      = :memory
+  config.mode      = :smart
+  config.ner       = { dtype: :q4 }  # NER options for :smart / :full
+  config.audit_log = :memory
 end
+
+# Sanitize JSON request bodies automatically
+Rails.application.config.prompt_sanitizer.middleware = true
 ```
 
 ```ruby
@@ -493,7 +493,7 @@ Python, JavaScript and Ruby use the same entity names and the same built-in patt
 
 Secrets (the second block) are always replaced with placeholders, never with fake values.
 
-**Detected by the local NER model, in SMART and FULL modes:** `PERSON`, `ADDRESS`, `BANK_ACCOUNT`, `SECRET`, plus `EMAIL`, `PHONE`, `URL` and `DATE` that the patterns miss. The model does not tag organisations or locations. (The Ruby gem's informers backend reports `PERSON`, `ORGANIZATION`, `LOCATION` and `MISC` until it moves to the same model.)
+**Detected by the local NER model, in SMART and FULL modes:** `PERSON`, `ADDRESS`, `BANK_ACCOUNT`, `SECRET`, plus `EMAIL`, `PHONE`, `URL` and `DATE` that the patterns miss. The model does not tag organisations or locations.
 
 **Not detected by default:** `DATE`. Ordinary dates, order numbers and ticket IDs are left alone, because rewriting them changes what the model is reasoning about. Register a pattern if you do want every date redacted:
 

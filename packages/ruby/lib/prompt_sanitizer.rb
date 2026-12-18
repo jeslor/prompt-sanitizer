@@ -52,11 +52,13 @@ module PromptSanitizer
     # Detection mode: :fast, :smart, :full
     attr_accessor :mode
 
-    # NER backend (used in :smart / :full mode): :informers, :mitie
-    attr_accessor :ner_backend
+    # NER engine options for :smart / :full mode, e.g. { dtype: :q4,
+    # model_dir: "/models/privacy-filter" }, or a shared Engines::NEREngine.
+    # nil (default) uses the default engine.
+    attr_accessor :ner
 
-    # NER model variant: "distilbert" (66 MB, default) or "bert-base" (110 MB)
-    attr_accessor :ner_model
+    # Deprecated and ignored: SMART mode always uses OpenAI Privacy Filter.
+    attr_accessor :ner_backend, :ner_model
 
     # Vault persistence: :memory (default), :rails_cache, :active_record
     attr_accessor :vault_store
@@ -69,8 +71,9 @@ module PromptSanitizer
 
     def initialize
       @mode        = :fast
-      @ner_backend = :informers
-      @ner_model   = "distilbert"
+      @ner         = nil
+      @ner_backend = nil
+      @ner_model   = nil
       @vault_store = :memory
       @audit_log   = :none
       @locale      = "en"
@@ -96,6 +99,7 @@ module PromptSanitizer
     def sanitizer
       @sanitizer ||= Sanitizer.new(
         mode:        configuration.mode,
+        ner:         configuration.ner,
         ner_backend: configuration.ner_backend,
         ner_model:   configuration.ner_model,
         audit_log:   configuration.audit_log,
@@ -143,6 +147,8 @@ require_relative "prompt_sanitizer/engines/builtin_patterns"
 require_relative "prompt_sanitizer/engines/scan"
 require_relative "prompt_sanitizer/engines/regex_engine"
 require_relative "prompt_sanitizer/engines/secrets_engine"
+require_relative "prompt_sanitizer/engines/privacy_filter"
+require_relative "prompt_sanitizer/engines/model_files"
 require_relative "prompt_sanitizer/engines/ner_engine"
 require_relative "prompt_sanitizer/synthetic"
 require_relative "prompt_sanitizer/audit/base"

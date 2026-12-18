@@ -9,9 +9,11 @@ original values in the response — all in-process, with no third-party telemetr
 
 ## Table of contents
 
+- [What's new in the next release](#whats-new-in-the-next-release)
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Modes](#modes)
+- [SMART mode: local NER](#smart-mode-local-ner)
 - [Multi-turn sessions](#multi-turn-sessions)
 - [Rails integration](#rails-integration)
   - [Rack middleware](#rack-middleware)
@@ -23,6 +25,30 @@ original values in the response — all in-process, with no third-party telemetr
 - [Entity types detected](#entity-types-detected)
 - [Optional dependencies](#optional-dependencies)
 - [License](#license)
+
+---
+
+## What's new in the next release
+
+- **SMART mode now uses [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)**,
+  run with ONNX Runtime through the `onnxruntime` and `tokenizers` gems.
+  - It finds names, street addresses, account numbers and secrets, plus emails,
+    phone numbers, URLs and dates that patterns miss.
+  - It returns exactly the same spans and confidences as the Python and
+    JavaScript packages.
+  - See [SMART mode](#smart-mode-local-ner).
+- **The same patterns in Python, JavaScript and Ruby.** They come from one shared
+  spec. There are new detections (passwords, more card types and API keys),
+  fewer false positives, and full PEM private keys are now redacted.
+- **Ruby 3.3 or later.**
+
+Some of these changes are breaking:
+- The `informers` and MITIE backends are gone. `ner_backend:` and `ner_model:`
+  now only print a deprecation warning.
+- SMART no longer reports `:organization` or `:location`.
+- FULL mode keeps secrets as placeholders.
+
+Details are in the [changelog](https://github.com/jeslor/prompt-sanitizer/blob/main/packages/ruby/CHANGELOG.md).
 
 ---
 
@@ -48,10 +74,19 @@ sanitizer = PromptSanitizer::Sanitizer.new   # FAST mode — zero dependencies
 
 result = sanitizer.sanitize("Hi, I'm John Doe. Reach me at john@acme.com or 555-867-5309")
 puts result.text
-# => "Hi, I'm [PERSON_1]. Reach me at [EMAIL_1] or [PHONE_1]"
+# => "Hi, I'm John Doe. Reach me at [EMAIL_1] or [PHONE_1]"
 
-puts result.entities.map { |e| [e.type, e.original] }.inspect
-# => [[:person, "John Doe"], [:email, "john@acme.com"], [:phone, "555-867-5309"]]
+puts result.entities.map { |e| [e.entity_type, e.original] }.inspect
+# => [[:email, "john@acme.com"], [:phone, "555-867-5309"]]
+```
+
+FAST mode uses patterns only, so it leaves the name alone. Use SMART mode to find
+names and addresses:
+
+```ruby
+smart = PromptSanitizer::Sanitizer.new(mode: :smart)
+smart.sanitize("Hi, I'm John Doe. Reach me at john@acme.com or 555-867-5309").text
+# => "Hi, I'm [PERSON_1]. Reach me at [EMAIL_1] or [PHONE_1]"
 ```
 
 ---
@@ -61,11 +96,11 @@ puts result.entities.map { |e| [e.type, e.original] }.inspect
 | Mode | Engines | Latency | Catches |
 |------|---------|---------|---------|
 | `:fast` *(default)* | Regex + Secrets | < 1 ms | Email, phone, SSN, CC, IBAN, IP, MAC, URL, ZIP, dates, crypto, bank, passport, DL, API keys, JWTs, AWS keys, DB strings |
-| `:smart` | Fast + NER | ~25–50 ms | + Names, organisations, locations, miscellaneous entities |
-| `:full` | Smart + Synthetic + Audit | ~25–50 ms | + Realistic fake replacements, compliance audit trail |
+| `:smart` | Fast + NER | ~40 ms per short prompt | + Names, street addresses, account numbers, secrets |
+| `:full` | Smart + Synthetic + Audit | as SMART | + Realistic fake replacements, compliance audit trail |
 
 ```ruby
-# SMART mode — requires `gem "informers"` (or `gem "mitie"`)
+# SMART mode — requires `gem "onnxruntime"` and `gem "tokenizers"`
 sanitizer = PromptSanitizer::Sanitizer.new(mode: :smart)
 
 # FULL mode — also requires `gem "faker"`
@@ -78,20 +113,75 @@ sanitizer = PromptSanitizer::Sanitizer.new(mode: :full)
 # :redact (default) — replace PII with tokens
 sanitizer = PromptSanitizer::Sanitizer.new(on_detect: :redact)
 
-# :warn — replace AND call a warning handler
-sanitizer = PromptSanitizer::Sanitizer.new(
-  on_detect: :warn,
-  on_detect_callback: ->(entities) { Rails.logger.warn "PII: #{entities.map(&:type)}" }
-)
+# :warn — leave the text unchanged and report what was found
+sanitizer = PromptSanitizer::Sanitizer.new(on_detect: :warn)
+result = sanitizer.sanitize("Email me at a@b.com")
+result.text                          # => "Email me at a@b.com"
+result.entities.map(&:entity_type)   # => [:email]
 
 # :block — raise PIIDetectedError immediately
 sanitizer = PromptSanitizer::Sanitizer.new(on_detect: :block)
 begin
   sanitizer.sanitize("SSN: 123-45-6789")
 rescue PromptSanitizer::PIIDetectedError => e
-  puts e.entities.first.type   # => :ssn
+  puts e.entities.first.entity_type   # => :ssn
 end
 ```
+
+---
+
+## SMART mode: local NER
+
+SMART and FULL mode run [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)
+(Apache-2.0) on the CPU, in-process. Add the two gems:
+
+```ruby
+# Gemfile
+gem "onnxruntime", ">= 0.11"
+gem "tokenizers",  ">= 0.7"
+```
+
+**First use downloads the model.**
+- The q4 weights are about 0.9 GB.
+- They are pinned to a tested revision.
+- They go into the Hugging Face cache (`HF_HOME`, default `~/.cache/huggingface`).
+
+That is the same cache the Python package uses, so a copy downloaded by either
+package is reused by the other. Set `HF_HUB_OFFLINE=1` to forbid downloads.
+A failed download raises `PromptSanitizer::Engines::ModelFiles::DownloadError`.
+It does not quietly skip detection.
+
+```ruby
+# Load at boot (e.g. in an initializer) instead of on the first request:
+engine = PromptSanitizer::Engines::NEREngine.new.load!
+
+# Share one loaded model between sanitizers:
+sanitizer = PromptSanitizer::Sanitizer.new(mode: :smart, ner: engine)
+
+# Or pass options:
+PromptSanitizer::Sanitizer.new(mode: :smart, ner: {
+  dtype: :q4,                         # :q4 (default), :q4f16, :quantized, :fp16, :fp32
+  model_dir: "/models/privacy-filter", # local copy, no download (tokenizer.json + onnx/…)
+  threads: 4                          # ONNX Runtime intra-op threads
+})
+```
+
+**What it finds:**
+- `:person`, `:address`, `:bank_account` and `:secret`.
+- `:email`, `:phone`, `:url` and `:date` written in ways the patterns miss.
+
+When a pattern and the model find the same text, the match with the higher
+confidence is kept. Model confidences are capped at 0.9, so checked patterns
+such as card numbers, IBANs, SSNs, emails and provider API keys always win. The model does not tag
+organisations or locations.
+
+**Speed and memory:**
+- About 40 ms per short prompt on a laptop CPU.
+- Text of any length runs in 512-token windows; 25,000 characters takes about 8 s.
+- The process needs about 1.2–1.5 GB of memory with the model loaded.
+- One engine is safe to share across threads (e.g. Puma).
+
+**Without the gems,** SMART mode prints one warning and behaves like FAST mode.
 
 ---
 
@@ -155,10 +245,9 @@ This creates `config/initializers/prompt_sanitizer.rb` with all options commente
 ```ruby
 # config/initializers/prompt_sanitizer.rb
 PromptSanitizer.configure do |config|
-  config.mode        = :smart           # :fast | :smart | :full
-  config.ner_backend = :informers       # :informers | :mitie
-  config.on_detect   = :redact          # :redact | :warn | :block
-  config.audit_log   = :memory          # :memory (more backends coming)
+  config.mode      = :smart              # :fast | :smart | :full
+  config.ner       = { dtype: :q4 }      # NER engine options (SMART / FULL)
+  config.audit_log = :memory             # :memory (more backends coming)
 end
 ```
 
@@ -230,15 +319,14 @@ end
 The audit log records every sanitization event — entity type, confidence, session ID,
 and a SHA-256 hash of the original value. **Raw PII is never stored.**
 
-```ruby
-PromptSanitizer.configure do |c|
-  c.audit_log = :memory
-end
+FULL mode keeps an in-memory audit log automatically; pass `audit_log:` to use
+your own backend.
 
+```ruby
 sanitizer = PromptSanitizer::Sanitizer.new(mode: :full)
 sanitizer.sanitize("Call Jane at 555-123-4567")
 
-log = PromptSanitizer.audit_log
+log = sanitizer.audit
 puts log.count                          # => 1
 puts log.export(format: :json)          # JSON array of events
 puts log.export(since: "1h")            # events in the last hour
@@ -250,9 +338,9 @@ puts log.export(since: "1h")            # events in the last hour
 
 ```ruby
 sanitizer = PromptSanitizer::Sanitizer.new
-sanitizer.add_pattern(/EMP-\d{6}/, :custom)   # employee IDs
-sanitizer.sanitize("Assigned to EMP-004821")
-# => "Assigned to [CUSTOM_1]"
+sanitizer.add_pattern(:employee_id, /EMP-\d{6}/)
+sanitizer.sanitize("Assigned to EMP-004821").text
+# => "Assigned to [EMPLOYEE_ID_1]"
 ```
 
 ---
@@ -265,7 +353,7 @@ The names are the same in the Python, JavaScript and Ruby packages; the canonica
 | ---------------------------- | -------- |
 | patterns (every mode)         | `:email`, `:phone`, `:ssn`, `:credit_card`, `:iban`, `:crypto_address`, `:ip_address`, `:mac_address`, `:url`, `:date_of_birth`, `:passport`, `:zip_code` |
 | secret patterns (every mode)  | `:api_key`, `:jwt`, `:bearer_token`, `:aws_access_key`, `:aws_secret_key`, `:private_key`, `:db_connection`, `:password` |
-| local NER (SMART, FULL)       | `:person`, `:organization`, `:location`, `:address`, `:age`, `:bank_account`, `:driving_license`, `:misc` |
+| local NER (SMART, FULL)       | `:person`, `:address`, `:bank_account`, `:secret`, plus `:email`, `:phone`, `:url` and `:date` that the patterns miss |
 | your own patterns             | any symbol you pass to `add_pattern` |
 
 Secrets are always replaced with placeholders (`[API_KEY_1]`), never with fake values. Fake values are used in FULL mode only; FAST and SMART use `[TYPE_N]` placeholders.
@@ -282,11 +370,12 @@ sanitizer.add_pattern(:date, /\b\d{4}-\d{2}-\d{2}\b/)
 
 | Gem | Version | Required for |
 |-----|---------|-------------|
-| [`informers`](https://github.com/ankane/informers) | `>= 1.3` | SMART / FULL mode NER (recommended) |
-| [`mitie`](https://github.com/ankane/mitie) | `>= 0.4` | SMART / FULL mode NER (alternative) |
+| [`onnxruntime`](https://github.com/ankane/onnxruntime-ruby) | `>= 0.11` | SMART / FULL mode NER |
+| [`tokenizers`](https://github.com/ankane/tokenizers-ruby) | `>= 0.7` | SMART / FULL mode NER |
 | [`faker`](https://github.com/faker-ruby/faker) | `>= 2.0` | FULL mode synthetic replacements |
 
-> **Note:** `informers` and `mitie` require Ruby ≥ 3.3.
+Both NER gems ship precompiled for Linux (x86_64, aarch64) and macOS. On other
+platforms `tokenizers` builds from source and needs Rust.
 
 ---
 

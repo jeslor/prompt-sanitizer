@@ -42,11 +42,9 @@ Gem::Specification.new do |spec|
   # No hard runtime deps — FAST mode works with zero dependencies.
 
   # ── Optional runtime dependencies ────────────────────────────────────────
-  # SMART / FULL mode — NER via ONNX transformer (recommended)
-  # gem "informers", ">= 1.3", "< 2"
-
-  # SMART / FULL mode — NER via MITIE (faster, larger model, 3 entity types)
-  # gem "mitie", ">= 0.4", "< 1"
+  # SMART / FULL mode — NER with OpenAI Privacy Filter (ONNX Runtime)
+  # gem "onnxruntime", ">= 0.11"
+  # gem "tokenizers",  ">= 0.7"
 
   # FULL mode — realistic synthetic replacements
   # gem "faker", ">= 2.0"

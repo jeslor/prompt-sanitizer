@@ -4,275 +4,204 @@ module PromptSanitizer
   module Engines
     # NER Engine — Layer 2 of prompt-sanitizer (SMART / FULL mode only).
     #
-    # Detects context-dependent PII that regex cannot catch: person names,
-    # organisations, locations, and miscellaneous named entities.
+    # Runs the OpenAI Privacy Filter model (openai/privacy-filter, Apache-2.0)
+    # on CPU with ONNX Runtime, and finds people, addresses, emails, phone
+    # numbers, URLs, private dates, account numbers and secrets in context.
+    # It gives the same spans and confidences as the Python and JavaScript
+    # packages.
     #
-    # Two backends are supported:
+    # Requires two optional gems:
     #
-    #   :informers — uses the `informers` gem with Xenova/distilbert-NER or
-    #                Xenova/bert-base-NER (ONNX int8).  F1 92.17.  ~25–50 ms.
-    #                Model auto-downloaded to ~/.cache/huggingface/ on first use.
-    #                Recommended default.
+    #   gem "onnxruntime", ">= 0.11"
+    #   gem "tokenizers",  ">= 0.7"
     #
-    #   :mitie     — uses the `mitie` gem with the MITIE C++ NER model.
-    #                F1 88.10.  ~2 ms.  Requires separate model download (~600 MB).
-    #                Use when sub-5 ms latency is required.
+    # Without them, #detect warns once and returns [] (FAST-mode results).
     #
-    # Both backends are optional runtime dependencies.  When neither gem is
-    # installed, NEREngine#available? returns false and #detect returns [].
-    # The Sanitizer falls back to FAST mode silently in this case.
+    # The model files (q4 weights by default, about 0.9 GB) are downloaded on
+    # first use, at a pinned revision, into the Hugging Face cache (see
+    # ModelFiles). Pass +model_dir:+ to load a local copy instead, for
+    # example on a machine without network access. Download failures raise
+    # ModelFiles::DownloadError rather than silently skipping detection.
     #
-    # Thread safety: both ONNX Runtime sessions and MITIE models are immutable
-    # after loading — safe to share across Puma threads.
+    # The model is loaded lazily on the first #detect call (or by #load!) and
+    # then shared: #detect is safe to call from several threads.
     class NEREngine
-      # Maximum number of characters per chunk when splitting long prompts.
-      # distilbert / bert-base have a 512 subword-token limit; ~300 words
-      # ≈ 1,800 characters is a safe conservative ceiling.
-      CHUNK_SIZE    = 1_800
-      CHUNK_OVERLAP = 200  # overlap between chunks to avoid edge-case misses
+      PF = PrivacyFilter
 
-      # BIO tag → EntityType mapping (CoNLL-2003 schema)
-      TAG_MAP = {
-        "PER"  => EntityType::PERSON,
-        "ORG"  => EntityType::ORGANIZATION,
-        "LOC"  => EntityType::LOCATION,
-        "MISC" => EntityType::MISC,
-      }.freeze
-
-      # ── Construction ────────────────────────────────────────────────────────
-
-      # @param backend [Symbol]  :informers (default) or :mitie
-      # @param model   [String]  "distilbert" (default) or "bert-base" for
-      #                          the informers backend; path to ner_model.dat
-      #                          for the mitie backend.
-      def initialize(backend: :informers, model: "distilbert")
-        @backend = backend
-        @model   = model
-        @pipeline = nil
-        @mutex    = Mutex.new
-        _load_backend
-      end
-
-      # Returns true when the chosen backend gem is installed and the model
-      # is ready to use.
-      def available?
-        !@pipeline.nil?
-      end
-
-      # Detect named entities in +text+ and return Array<DetectedEntity>.
-      # Returns [] immediately when the backend is unavailable.
-      #
-      # Long texts are automatically chunked and results are merged.
-      def detect(text)
-        return [] unless available?
-
-        safe_text = text.encode("UTF-8", invalid: :replace, undef: :replace, replace: "")
-        return [] if safe_text.strip.empty?
-
-        if safe_text.length > CHUNK_SIZE
-          _detect_chunked(safe_text)
-        else
-          _detect_single(safe_text)
+      # @param dtype     [Symbol]  :q4 (default, ~0.9 GB), :q4f16, :quantized
+      #                            (int8), :fp16 or :fp32
+      # @param model_dir [String, nil] a local directory laid out like the
+      #                  model repository (tokenizer.json and onnx/…); skips
+      #                  the download
+      # @param revision  [String]  Hub commit to download; defaults to the
+      #                  revision this release was tested with
+      # @param cache_dir [String, nil] Hugging Face cache directory override
+      # @param threads   [Integer, nil] ONNX Runtime intra-op threads
+      # @param backend   [Symbol, nil] deprecated and ignored (was :informers / :mitie)
+      # @param model     [String, nil] deprecated and ignored
+      # rubocop:disable Metrics/ParameterLists
+      def initialize(dtype: PF::DEFAULT_DTYPE, model_dir: nil, revision: PF::MODEL_REVISION,
+                     cache_dir: nil, threads: nil, backend: nil, model: nil)
+        # rubocop:enable Metrics/ParameterLists
+        @dtype = dtype.to_sym
+        unless PF::DTYPE_FILES.key?(@dtype)
+          raise ConfigurationError,
+                "Unknown NER dtype: #{dtype.inspect}. Use one of #{PF::DTYPE_FILES.keys.map(&:inspect).join(", ")}"
         end
-      rescue => e
-        # Never let NER failures break the sanitizer — degrade gracefully.
-        warn "[PromptSanitizer] NER error (#{@backend}): #{e.message}"
-        []
+
+        NEREngine.deprecated_backend(backend, model)
+        @model_dir = model_dir && File.expand_path(model_dir.to_s)
+        @files     = @model_dir ? nil : ModelFiles.new(PF::MODEL_REPO, revision: revision, cache_dir: cache_dir)
+        @threads   = threads
+        @mutex     = Mutex.new
+        @session   = nil
+        @tokenizer = nil
+        @byte_lengths = {}
       end
 
-      # ── Private ─────────────────────────────────────────────────────────────
+      # @return [Symbol] weight format
+      attr_reader :dtype
+
+      class << self
+        # True once the "gems not installed" warning has been printed (once per process).
+        # @api private
+        attr_accessor :missing_warned
+      end
+
+      # Warns that +ner_backend+ / +ner_model+ no longer have an effect.
+      # @api private
+      def self.deprecated_backend(backend, model)
+        return if backend.nil? && model.nil?
+
+        warn "[PromptSanitizer] ner_backend / ner_model are deprecated and ignored: " \
+             "SMART mode now uses OpenAI Privacy Filter (gems onnxruntime and tokenizers)."
+      end
+
+      # True when the onnxruntime and tokenizers gems can be loaded.
+      def available?
+        _require_dependencies
+        true
+      rescue LoadError
+        false
+      end
+
+      # Loads (and if needed downloads) the model now instead of on the first
+      # #detect call, e.g. from a Rails initializer.
+      # @return [self]
+      def load!
+        _ensure_loaded
+        self
+      end
+
+      # Detect entities in +text+ and return Array<DetectedEntity>.
+      # Returns [] (with a warning, once per process) when the gems are not installed.
+      def detect(text)
+        return [] if text.nil? || text.empty?
+        return [] unless _ensure_loaded
+
+        utf8 = _utf8(text)
+        ids  = @tokenizer.encode(utf8, add_special_tokens: false).ids
+        return [] if ids.empty?
+
+        logprobs = _logprobs(ids)
+        labels   = PF.viterbi(logprobs)
+        starts, ends = PF.token_char_ranges(ids.map { |id| _byte_length(id) }, utf8)
+        PF.char_spans(PF.labels_to_spans(labels), starts, ends, utf8).map do |cat, a, z, ts, te|
+          DetectedEntity.new(
+            entity_type: PF::ENTITY_MAP.fetch(cat),
+            original: utf8[a...z],
+            replacement: nil,
+            start_pos: a,
+            end_pos: z,
+            confidence: PF.span_confidence(logprobs, labels, ts, te),
+            layer: :ner
+          )
+        end
+      end
 
       private
 
-      def _load_backend
-        case @backend
-        when :informers then _load_informers
-        when :mitie     then _load_mitie
-        else
-          raise ConfigurationError, "Unknown NER backend: #{@backend.inspect}. Use :informers or :mitie."
-        end
+      def _require_dependencies
+        require "onnxruntime"
+        require "tokenizers"
       end
 
-      # ── informers backend ────────────────────────────────────────────────────
+      # Returns false when the gems are missing; raises on any other failure.
+      def _ensure_loaded
+        return true if @session
 
-      def _load_informers
-        require "informers"
+        @mutex.synchronize do
+          return true if @session
 
-        model_id = case @model
-                   when "distilbert" then "Xenova/distilbert-NER"
-                   when "bert-base"  then "Xenova/bert-base-NER"
-                   else @model  # allow fully-qualified HuggingFace model IDs
-                   end
-
-        # Load once and memoize — thread-safe after initialization.
-        @pipeline     = Informers.pipeline("ner", model_id, dtype: "int8")
-        @backend_type = :informers
-      rescue LoadError
-        # informers gem not installed — NER silently unavailable.
-        @pipeline = nil
-      rescue => e
-        warn "[PromptSanitizer] Failed to load informers NER model: #{e.message}"
-        @pipeline = nil
-      end
-
-      # ── mitie backend ────────────────────────────────────────────────────────
-
-      def _load_mitie
-        require "mitie"
-
-        model_path = @model == "distilbert" || @model == "bert-base" ? nil : @model
-        model_path ||= ENV.fetch("MITIE_MODEL_PATH", "ner_model.dat")
-
-        unless File.exist?(model_path)
-          warn "[PromptSanitizer] MITIE model not found at #{model_path}. " \
-               "Download from https://github.com/mit-nlp/MITIE/releases"
-          @pipeline = nil
-          return
-        end
-
-        @pipeline     = Mitie::NER.new(model_path)
-        @backend_type = :mitie
-      rescue LoadError
-        @pipeline = nil
-      rescue => e
-        warn "[PromptSanitizer] Failed to load MITIE NER model: #{e.message}"
-        @pipeline = nil
-      end
-
-      # ── Detection ────────────────────────────────────────────────────────────
-
-      def _detect_single(text)
-        case @backend_type
-        when :informers then _informers_detect(text, offset: 0)
-        when :mitie     then _mitie_detect(text, offset: 0)
-        else []
-        end
-      end
-
-      # Split long text into overlapping chunks, detect in each, then merge.
-      # Entities whose start_pos falls in the overlap zone of a later chunk
-      # are deduplicated by (original, start_pos) pair.
-      def _detect_chunked(text)
-        entities = []
-        seen     = {}
-        pos      = 0
-
-        while pos < text.length
-          chunk      = text[pos, CHUNK_SIZE]
-          chunk_hits = _detect_single(chunk).map do |e|
-            DetectedEntity.new(
-              entity_type: e.entity_type,
-              original:    e.original,
-              replacement: nil,
-              start_pos:   e.start_pos + pos,
-              end_pos:     e.end_pos   + pos,
-              confidence:  e.confidence,
-              layer:       :ner
-            )
+          begin
+            _require_dependencies
+          rescue LoadError => e
+            _warn_missing(e)
+            return false
           end
-
-          chunk_hits.each do |e|
-            key = "#{e.original}:#{e.start_pos}"
-            next if seen[key]
-
-            seen[key] = true
-            entities << e
-          end
-
-          pos += CHUNK_SIZE - CHUNK_OVERLAP
+          _load
         end
-
-        entities
+        true
       end
 
-      # ── informers result parsing ─────────────────────────────────────────────
+      def _load
+        tokenizer_path = _file(PF::TOKENIZER_FILE)
+        graph, *data = PF::DTYPE_FILES.fetch(@dtype)
+        graph_path = _file(graph)
+        data.each { |name| _file(name) } # external weights must sit next to the graph
+        tokenizer = Tokenizers.from_file(tokenizer_path)
+        options = @threads ? { intra_op_num_threads: @threads } : {}
+        session = OnnxRuntime::InferenceSession.new(graph_path, **options)
+        @special    = tokenizer.added_tokens_decoder.transform_values(&:content)
+        @tokenizer  = tokenizer
+        @session    = session
+      end
 
-      # informers returns BIO-tagged word pieces; merge consecutive I- tags
-      # back into a single span.
-      def _informers_detect(text, offset:)
-        raw = @pipeline.(text)
-        return [] if raw.nil? || raw.empty?
+      def _file(name)
+        return @files.fetch(name) unless @model_dir
 
-        entities  = []
-        current   = nil
+        path = File.join(@model_dir, name)
+        raise ConfigurationError, "Privacy Filter file not found: #{path}" unless File.file?(path)
 
-        Array(raw).each do |token|
-          tag_raw = token[:entity] || token["entity"] || ""
-          word    = token[:word]   || token["word"]   || ""
-          score   = (token[:score] || token["score"] || 0.0).to_f
-          t_start = (token[:start] || token["start"] || 0).to_i
-          t_end   = (token[:end]   || token["end"]   || 0).to_i
+        path
+      end
 
-          # Parse BIO prefix and base tag
-          bio, tag = tag_raw.split("-", 2)
-          entity_type = TAG_MAP[tag]
-          next if entity_type.nil?
+      def _warn_missing(error)
+        return if NEREngine.missing_warned
 
-          if bio == "B" || (bio == "I" && current.nil?)
-            # Flush previous entity
-            entities << _build_entity(current, text) if current
-            current = { type: entity_type, start: t_start, end: t_end, score: score, tokens: [word] }
+        NEREngine.missing_warned = true
+        warn "[PromptSanitizer] NER layer skipped: #{error.message}. " \
+             "Add gem \"onnxruntime\" and gem \"tokenizers\" to use SMART / FULL mode NER."
+      end
 
-          elsif bio == "I" && current && current[:type] == entity_type
-            # Continue current entity — extend span
-            current[:end]    = t_end
-            current[:score]  = [current[:score], score].min  # conservative: use lowest
-            current[:tokens] << word
+      def _byte_length(id)
+        @byte_lengths[id] ||= if (literal = @special[id])
+                                PF.token_byte_length(literal, special: true)
+                              else
+                                PF.token_byte_length(@tokenizer.id_to_token(id).to_s)
+                              end
+      end
 
-          else
-            # Tag changed mid-sequence — flush and start fresh
-            entities << _build_entity(current, text) if current
-            current = nil
+      # Per-token log-softmax scores, computed window by window.
+      def _logprobs(ids)
+        rows = []
+        PF.windows(ids.size).each do |lo, a, z, hi|
+          chunk = ids[lo...hi]
+          feed = { "input_ids" => [chunk], "attention_mask" => [Array.new(chunk.size, 1)] }
+          logits = @session.run(["logits"], feed)[0][0]
+          logits[(a - lo)...(z - lo)].each do |row|
+            m = row.max
+            shifted = row.map { |x| x - m }
+            lse = Math.log(shifted.sum { |x| Math.exp(x) })
+            rows << shifted.map { |x| x - lse }
           end
         end
-
-        entities << _build_entity(current, text) if current
-        entities.compact
+        rows
       end
 
-      def _build_entity(data, text)
-        return nil if data.nil?
-
-        raw_value = text[data[:start]...data[:end]]
-        return nil if raw_value.nil? || raw_value.strip.empty?
-
-        DetectedEntity.new(
-          entity_type: data[:type],
-          original:    raw_value.strip,
-          replacement: nil,
-          start_pos:   data[:start],
-          end_pos:     data[:end],
-          confidence:  data[:score],
-          layer:       :ner
-        )
-      end
-
-      # ── MITIE result parsing ─────────────────────────────────────────────────
-
-      def _mitie_detect(text, offset:)
-        doc = @pipeline.doc(text)
-        doc.entities.filter_map do |entity|
-          tag         = entity[:tag]&.upcase
-          entity_type = TAG_MAP[tag]
-          next unless entity_type
-
-          value = entity[:text]
-          next if value.nil? || value.strip.empty?
-
-          # MITIE provides character offset via :offset
-          char_start = entity[:offset] || text.index(value) || 0
-          char_end   = char_start + value.length
-
-          DetectedEntity.new(
-            entity_type: entity_type,
-            original:    value.strip,
-            replacement: nil,
-            start_pos:   char_start,
-            end_pos:     char_end,
-            confidence:  (entity[:score] || 0.80).to_f.clamp(0.0, 1.0),
-            layer:       :ner
-          )
-        end
+      def _utf8(text)
+        s = text.encoding == Encoding::UTF_8 ? text : text.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+        s.valid_encoding? ? s : s.scrub
       end
     end
   end

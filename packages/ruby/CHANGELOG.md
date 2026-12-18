@@ -9,6 +9,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+- **New SMART/FULL model.** NER now runs
+  [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)
+  (Apache-2.0) with the `onnxruntime` and `tokenizers` gems. It replaces the
+  `informers` (distilbert-NER) and MITIE backends.
+  - Spans and confidences are identical to the Python and JavaScript packages.
+    Both are checked against `spec/ner.json`.
+  - It detects `:person`, `:address`, `:bank_account` and `:secret`, plus
+    `:email`, `:phone`, `:url` and `:date` that patterns miss.
+  - It does not tag organisations or locations, so SMART no longer reports
+    `:organization`, `:location` or `:misc`.
+  - The first SMART call downloads the q4 model, about 0.9 GB, into the
+    Hugging Face cache. That is the same cache the Python package uses.
+- **`ner_backend:` and `ner_model:` are deprecated and ignored.** This applies to
+  `Sanitizer.new` and the configuration alike. They print a warning instead of
+  choosing a backend.
+- **Download failures raise.** A failed model download raises
+  `Engines::ModelFiles::DownloadError` instead of silently skipping detection.
+  Missing gems still only warn, once per process.
+
+### Added
+- **`Sanitizer.new(ner: …)`** takes a shared `Engines::NEREngine` or a Hash of
+  options. `config.ner` does the same for the global sanitizer.
+  `Sanitizer#ner` returns the engine.
+- **`NEREngine` options:**
+  - `dtype:` (`:q4` default, `:q4f16`, `:quantized`, `:fp16`, `:fp32`),
+    `model_dir:`, `revision:`, `cache_dir:` and `threads:`.
+  - `model_dir:` loads a local copy and works offline.
+  - `#load!` loads the model at boot instead of on the first call.
+  - Text of any length is processed in 512-token windows.
+- **`Engines::ModelFiles`** downloads pinned files into the Hugging Face cache.
+  - It honours `HF_HOME`, `HF_HUB_CACHE`, `HF_HUB_OFFLINE` and `HF_TOKEN`.
+  - It sends `HF_TOKEN` to huggingface.co only.
+
 ### Changed
 - **Ruby ≥ 3.3 required.** Ruby 3.1 and 3.2 are end-of-life; CI now tests 3.3
   and 3.4.
@@ -62,9 +96,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`RegexEngine`** — 27 built-in patterns; `add_pattern` accepts String or Regexp
 - **`SecretsEngine`** — API keys, JWTs, bearer tokens, AWS credentials, private keys,
   DB connection strings
-- **`NEREngine`** — pluggable backend (`informers` distilbert / `mitie`); lazy load
+- **`NEREngine`** — local NER (now OpenAI Privacy Filter; see Breaking above)
 
 ### Technical notes
 - Zero runtime dependencies in FAST mode
 - Thread-safe throughout (Mutex-backed vault and audit log)
-- Ruby ≥ 3.1 required (Ruby ≥ 3.3 needed for `informers` / `mitie` NER backends)
+- Ruby ≥ 3.3 required
