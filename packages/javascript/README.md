@@ -9,6 +9,30 @@ TypeScript-first PII sanitization for LLM pipelines in Node.js.
 - **Formats:** ESM + CJS + bundled `.d.ts`
 - **Exports:** main entrypoint + integration sub-paths
 
+## What's new in the next release
+
+- **SMART mode now uses [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)**
+  through transformers.js 4.
+  - It finds names, addresses, emails, phone numbers, URLs, dates, account numbers
+    and other secrets.
+  - It gives exactly the same results as the Python package.
+  - See [NER](#ner--modesmart).
+- **Entity names and patterns match Python and Ruby.** They come from one shared
+  spec. There are new detections (passwords, more card types and API keys) and
+  fewer false positives.
+- **`withSanitizer()` for Next.js route handlers.** This replaces the old
+  middleware, which looped on itself.
+- **Vercel AI SDK v5 to v7, and tool calls** in both the Vercel and OpenAI
+  wrappers.
+- **Node.js 22 or later.**
+
+Some of these changes are breaking:
+- Install `@huggingface/transformers` 4.2+ yourself.
+- SMART no longer reports `ORGANIZATION` or `LOCATION`.
+- The old entity names are deprecated aliases.
+
+Details are in the [changelog](https://github.com/jeslor/prompt-sanitizer/blob/main/packages/javascript/CHANGELOG.md).
+
 ## Install
 
 Base install:

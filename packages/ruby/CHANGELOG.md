@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and any fake value that is already taken falls back to a placeholder.
 
 ### Added
+- `:secret` entity type (placeholder-only), shared with Python and
+  JavaScript, for credentials found by the NER model.
 - **Rails integrations**: Railtie, Rack middleware, `ActionControllerConcern`,
   `ActiveJobConcern`, and an install generator (`rails g prompt_sanitizer:install`)
 - **`Session`** — multi-turn vault with `anonymize` / `deanonymize` / `anonymize_with_result`,

@@ -69,6 +69,7 @@ all = [
 Homepage = "https://www.jeslor.com/prompt-sanitizer"
 Repository = "https://github.com/jeslor/prompt-sanitizer"
 Issues = "https://github.com/jeslor/prompt-sanitizer/issues"
+Changelog = "https://github.com/jeslor/prompt-sanitizer/blob/main/packages/python/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["prompt_sanitizer"]

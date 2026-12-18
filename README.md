@@ -14,7 +14,7 @@
 
 Privacy-first PII sanitization for LLM pipelines — **Python, TypeScript/JavaScript, and Ruby from one monorepo**.
 
-`prompt sanitizer` runs **entirely in-process**: no cloud calls, no telemetry, no outbound dependency on third-party redaction APIs. In FAST mode it stays lean with **zero ML dependencies**. In SMART and FULL modes it adds **fully local NER** for names and organizations via Piiranha mDeBERTa-v3 on Python and Xenova BERT-NER-style models on JavaScript, plus bidirectional deanonymization, synthetic replacements, and audit logging. The Ruby gem brings the same pipeline to Rails and Rack applications with native integrations and zero required runtime dependencies.
+`prompt sanitizer` runs **entirely in-process**: no cloud calls, no telemetry, no outbound dependency on third-party redaction APIs. In FAST mode it stays lean with **zero ML dependencies**. In SMART and FULL modes it adds **fully local NER** for names, addresses and other free-text PII using [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter). The Python and JavaScript packages run the same model and decoder and return the same results. SMART and FULL also add bidirectional deanonymization, synthetic replacements, and audit logging. The Ruby gem brings the same pipeline to Rails and Rack applications with native integrations and zero required runtime dependencies.
 
 ---
 
@@ -22,7 +22,7 @@ Privacy-first PII sanitization for LLM pipelines — **Python, TypeScript/JavaSc
 
 - 🛡️ **Local-only by design** — sanitize prompts before they leave your process
 - ⚡ **Sub-millisecond FAST mode** — regex + secrets engine, zero ML deps
-- 🧠 **Local NER in SMART/FULL** — Piiranha mDeBERTa-v3 (Python) / Xenova BERT-NER-style transformers (JS) / informers distilbert (Ruby)
+- 🧠 **Local NER in SMART/FULL** — OpenAI Privacy Filter (Apache-2.0) on ONNX Runtime in Python and transformers.js 4 in JS, with no PyTorch. Ruby still uses informers until its next release.
 - 🔁 **Bidirectional vault** — anonymize input, send placeholders to the LLM, restore originals in the response
 - 🎭 **Synthetic replacements** — realistic fake names, emails, phones, addresses via Faker instead of blunt `[REDACTED]`
 - 🔐 **Secrets coverage built in** — OpenAI, Anthropic, GitHub, AWS, JWT, DB URLs, private keys, and more
@@ -32,18 +32,33 @@ Privacy-first PII sanitization for LLM pipelines — **Python, TypeScript/JavaSc
 
 ---
 
+## What's new
+
+The next release modernises all three packages.
+- **New SMART model.** OpenAI Privacy Filter runs locally, with no PyTorch.
+- **One shared spec.** The same patterns and conformance tests run in every
+  runtime.
+- **Agent support.** The OpenAI and Vercel AI SDK wrappers handle tool calls
+  and streams.
+- **Next.js.** A route-handler wrapper replaces the middleware.
+- **Current runtimes only.**
+
+Some changes are breaking. See the changelogs for [Python](packages/python/CHANGELOG.md), [JavaScript](packages/javascript/CHANGELOG.md) and [Ruby](packages/ruby/CHANGELOG.md).
+
+---
+
 ## Modes
 
 | Mode      | What runs                                 | Best for                                                               |
 | --------- | ----------------------------------------- | ---------------------------------------------------------------------- |
 | **FAST**  | Regex + secrets engine                    | High-throughput prompt filtering, edge workloads, low-latency services |
-| **SMART** | FAST + local NER                          | User-generated input where names, orgs, and context PII matter         |
+| **SMART** | FAST + local NER                          | User-generated input where names, addresses, and context PII matter    |
 | **FULL**  | SMART + synthetic replacement + audit log | Production workflows, compliance, GDPR/HIPAA-sensitive systems         |
 
 ### What that means in practice
 
 - **FAST** catches structured PII and secrets with no ML model load.
-- **SMART** adds local entity recognition for people, organizations, and locations.
+- **SMART** adds a local model for people, street addresses, and PII that patterns miss (phone numbers and emails written oddly, account numbers, credentials).
 - **FULL** is the "ship it" mode: safer replacements, auditability, and reversible vault-based workflows.
 
 ---
@@ -56,7 +71,7 @@ FAST mode on the 47-sample corpus in [`benchmarks/corpus/`](benchmarks/corpus/),
 | ------------------------- | --------- | ------ | ----- | ------------- |
 | **prompt sanitizer FAST** | 100%      | 83%    | 90.5% | 0.05 ms       |
 
-All but one of the misses are personal names, which need the NER model in SMART or FULL mode; the other is a corpus label (an AWS key labelled `API_KEY`). The corpus is small. A larger benchmark — including SMART mode and comparisons with Presidio, LLM Guard and current open PII models — is being rebuilt; earlier comparison runs are in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) and predate the 1.2 detection changes.
+All but one of the misses are personal names, which need the NER model in SMART or FULL mode; the other is a corpus label (an AWS key labelled `API_KEY`). The corpus is small. A larger benchmark — including SMART mode and comparisons with Presidio, LLM Guard and current open PII models — is being rebuilt; earlier comparison runs are in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) and predate the current detection changes.
 
 ---
 
@@ -76,7 +91,7 @@ pip install 'ai-prompt-sanitizer[all]'       # everything
 ```bash
 npm install prompt-sanitizer
 
-# optional: NER support for SMART/FULL
+# optional: NER support for SMART/FULL (transformers.js 4.2 or later)
 npm install @huggingface/transformers
 
 # optional: synthetic replacement
@@ -478,7 +493,7 @@ Python, JavaScript and Ruby use the same entity names and the same built-in patt
 
 Secrets (the second block) are always replaced with placeholders, never with fake values.
 
-**Detected by the local NER model, in SMART and FULL modes:** `PERSON`, `ORGANIZATION`, `LOCATION`, `ADDRESS`, and (model-dependent) `AGE`, `BANK_ACCOUNT`, `DRIVING_LICENSE`, `MISC`.
+**Detected by the local NER model, in SMART and FULL modes:** `PERSON`, `ADDRESS`, `BANK_ACCOUNT`, `SECRET`, plus `EMAIL`, `PHONE`, `URL` and `DATE` that the patterns miss. The model does not tag organisations or locations. (The Ruby gem's informers backend reports `PERSON`, `ORGANIZATION`, `LOCATION` and `MISC` until it moves to the same model.)
 
 **Not detected by default:** `DATE`. Ordinary dates, order numbers and ticket IDs are left alone, because rewriting them changes what the model is reasoning about. Register a pattern if you do want every date redacted:
 
@@ -591,7 +606,7 @@ prompt-sanitizer/
 
 ### Choose SMART if you need:
 
-- person / org / location detection
+- names and street addresses in free text
 - local NER without cloud APIs
 - better coverage on free-form user input
 
@@ -632,7 +647,7 @@ Yes. The Ruby gem is Rack-compatible and works in any Ruby >= 3.3 environment. R
 
 ### Is FAST mode enough for production?
 
-Often, yes — especially if your primary concern is structured PII and secrets. But FAST will not magically detect personal names in free text. If names, organizations, or locations matter, use **SMART** or **FULL**.
+Often, yes — especially if your primary concern is structured PII and secrets. But FAST will not magically detect personal names in free text. If names or street addresses matter, use **SMART** or **FULL**.
 
 ### Does FULL mode send anything to a third party?
 

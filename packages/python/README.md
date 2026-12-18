@@ -4,6 +4,28 @@ PII and secret sanitization for Python LLM pipelines.
 
 `prompt sanitizer` provides a typed API for detecting, redacting, anonymizing, and restoring sensitive values before they reach a model, tool, middleware layer, log sink, or SDK wrapper. FAST mode has zero required dependencies. SMART and FULL add optional NLP, synthetic replacement, and audit logging.
 
+## What's new in the next release
+
+- **SMART mode now uses [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)**,
+  run with ONNX Runtime. PyTorch is no longer needed.
+  - It finds names, addresses, emails, phone numbers, URLs, dates, account numbers
+    and other secrets.
+  - Short prompts take about 26 ms on a laptop CPU.
+  - See [SMART mode](#smart-mode).
+- **The same patterns in Python, JavaScript and Ruby.** They come from one shared
+  spec. There are new detections (passwords, more card types and API keys) and
+  fewer false positives on order numbers and dates.
+- **The OpenAI wrapper handles more:** `AsyncOpenAI`, streaming and tool calls.
+  Values that a stream splits across chunks are now restored correctly.
+- **Python 3.11 or later.**
+
+Some of these changes are breaking:
+- SMART no longer reports `ORGANIZATION` or `LOCATION`.
+- FAST and SMART always use placeholders.
+- FULL mode keeps secrets as placeholders.
+
+Details are in the [changelog](https://github.com/jeslor/prompt-sanitizer/blob/main/packages/python/CHANGELOG.md).
+
 ## Install
 
 Python 3.11+.
