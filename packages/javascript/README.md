@@ -9,7 +9,7 @@ TypeScript-first PII sanitization for LLM pipelines in Node.js.
 - **Formats:** ESM + CJS + bundled `.d.ts`
 - **Exports:** main entrypoint + integration sub-paths
 
-## What's new in the next release
+## What's new in 2.0
 
 - **SMART mode now uses [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)**
   through transformers.js 4.

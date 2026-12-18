@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-18
+
 ### Breaking
 
 - **Python 3.11 or later.** Python 3.10 is end-of-life. CI tests 3.11 to 3.14.

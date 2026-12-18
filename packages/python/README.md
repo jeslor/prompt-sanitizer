@@ -4,7 +4,7 @@ PII and secret sanitization for Python LLM pipelines.
 
 `prompt sanitizer` provides a typed API for detecting, redacting, anonymizing, and restoring sensitive values before they reach a model, tool, middleware layer, log sink, or SDK wrapper. FAST mode has zero required dependencies. SMART and FULL add optional NLP, synthetic replacement, and audit logging.
 
-## What's new in the next release
+## What's new in 2.0
 
 - **SMART mode now uses [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)**,
   run with ONNX Runtime. PyTorch is no longer needed.

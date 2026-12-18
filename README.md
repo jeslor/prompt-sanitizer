@@ -34,7 +34,7 @@ Privacy-first PII sanitization for LLM pipelines — **Python, TypeScript/JavaSc
 
 ## What's new
 
-The next release modernises all three packages.
+Version 2.0 modernises all three packages.
 - **New SMART model.** OpenAI Privacy Filter runs locally, with no PyTorch.
 - **One shared spec.** The same patterns and conformance tests run in every
   runtime.

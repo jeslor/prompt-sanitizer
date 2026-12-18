@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-18
+
 ### Breaking
 
 - **Node.js 22 or later.** Node 18 and 20 are end-of-life. CI tests 22 and 24.

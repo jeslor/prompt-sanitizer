@@ -9,7 +9,7 @@ original values in the response — all in-process, with no third-party telemetr
 
 ## Table of contents
 
-- [What's new in the next release](#whats-new-in-the-next-release)
+- [What's new in 2.0](#whats-new-in-20)
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Modes](#modes)
@@ -28,7 +28,7 @@ original values in the response — all in-process, with no third-party telemetr
 
 ---
 
-## What's new in the next release
+## What's new in 2.0
 
 - **SMART mode now uses [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)**,
   run with ONNX Runtime through the `onnxruntime` and `tokenizers` gems.

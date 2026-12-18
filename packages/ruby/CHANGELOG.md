@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-18
+
 ### Breaking
 - **New SMART/FULL model.** NER now runs
   [OpenAI Privacy Filter](https://huggingface.co/openai/privacy-filter)
@@ -30,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Missing gems still only warn, once per process.
 
 ### Added
+- `:secret` entity type (placeholder-only), shared with Python and
+  JavaScript, for credentials found by the NER model.
 - **`Sanitizer.new(ner: …)`** takes a shared `Engines::NEREngine` or a Hash of
   options. `config.ner` does the same for the global sanitizer.
   `Sanitizer#ner` returns the engine.
@@ -77,9 +81,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   placeholders (`[JWT_1]`, `[PRIVATE_KEY_2]`) instead of fixed fake look-alikes,
   and any fake value that is already taken falls back to a placeholder.
 
+## [1.1.0] and earlier
+
 ### Added
-- `:secret` entity type (placeholder-only), shared with Python and
-  JavaScript, for credentials found by the NER model.
 - **Rails integrations**: Railtie, Rack middleware, `ActionControllerConcern`,
   `ActiveJobConcern`, and an install generator (`rails g prompt_sanitizer:install`)
 - **`Session`** — multi-turn vault with `anonymize` / `deanonymize` / `anonymize_with_result`,
@@ -96,9 +100,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`RegexEngine`** — 27 built-in patterns; `add_pattern` accepts String or Regexp
 - **`SecretsEngine`** — API keys, JWTs, bearer tokens, AWS credentials, private keys,
   DB connection strings
-- **`NEREngine`** — local NER (now OpenAI Privacy Filter; see Breaking above)
+- **`NEREngine`** — pluggable backend (`informers` distilbert / `mitie`); lazy load
 
 ### Technical notes
 - Zero runtime dependencies in FAST mode
 - Thread-safe throughout (Mutex-backed vault and audit log)
-- Ruby ≥ 3.3 required
+- Ruby ≥ 3.1 required (Ruby ≥ 3.3 needed for `informers` / `mitie` NER backends)
