@@ -1,3 +1,12 @@
-presidio-analyzer>=2.2.0
-presidio-anonymizer>=2.2.0
-llm-guard>=0.3.0
+# Benchmark environment (use a fresh virtualenv, Python 3.12).
+# prompt-sanitizer itself, with the SMART-mode model runtime:
+-e ../../packages/python[nlp]
+
+# Datasets (downloaded from the Hugging Face Hub at pinned commits)
+pyarrow>=15
+huggingface_hub>=0.24
+
+# Compared tools
+presidio-analyzer>=2.2.358   # then: python -m spacy download en_core_web_lg
+llm-guard>=0.3.16
+torch>=2.6,<2.8              # llm-guard pins transformers 4.51, which fails with newer torch

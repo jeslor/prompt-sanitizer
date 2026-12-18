@@ -1,352 +1,318 @@
 """
-Python Accuracy Benchmark — prompt-sanitizer vs Presidio vs LLM Guard
-======================================================================
+Accuracy benchmark: prompt-sanitizer (FAST, SMART) vs Presidio vs LLM Guard.
 
 Usage:
-    pip install -r requirements.txt
-    python run_accuracy.py
+    pip install -r requirements.txt          # in a fresh virtualenv
+    python -m spacy download en_core_web_lg  # for Presidio
+    python run_accuracy.py                                   # everything
+    python run_accuracy.py --datasets corpus --tools ps-fast # a subset
+    python run_accuracy.py --n 200 --json results.json
 
-    # Skip tools not installed:
-    python run_accuracy.py --skip-presidio
-    python run_accuracy.py --skip-llmguard
+Datasets (see bench_data.py): the hand-written corpus, and fixed-seed samples
+of the Nemotron-PII and Gretel PII test splits, downloaded at pinned commits.
 
-Metric: Value-overlap matching (detected entity value ⊇ or ≈ ground-truth value),
-per entity category and overall. Reports Precision / Recall / F1.
+Scoring is label-agnostic, because what matters for a sanitizer is whether a
+value leaves the process, not what a tool calls it:
 
-NOTE: PERSON entities require NER (Mode.SMART). Regex-only tools will show 0% recall
-      for the 'person' category — this is expected and illustrates the gap.
+* a gold value is *masked* when every letter and digit in it falls inside
+  something the tool would replace (an address with only its house number
+  masked still leaks);
+* recall = masked gold values / gold values, over the CORE categories;
+* precision = masked spans that overlap any gold value / masked spans (a
+  lower bound: datasets do not label every personal detail);
+* leak-free docs = documents where every CORE gold value is masked.
+
+Per-category recall is reported for every category, CORE or not.
+LLM Guard's Anonymize.scan() returns only rewritten text, so the adapter runs
+the same analysis steps scan() does and reads the spans it would replace.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
+import math
+import os
+import statistics
+import subprocess
 import sys
+import tempfile
 import time
+import warnings
+from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
-# ---------------------------------------------------------------------------
-# Corpus loading
-# ---------------------------------------------------------------------------
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bench_data import CORE, DATASETS, LOADERS
 
-CORPUS_PATH = Path(__file__).parent.parent / "corpus" / "pii_samples.json"
+Span = tuple[int, int]
 
-def load_corpus() -> list[dict]:
-    with open(CORPUS_PATH) as f:
-        return json.load(f)
+# ── Tools ──────────────────────────────────────────────────────────────────
 
 
-# ---------------------------------------------------------------------------
-# Entity-type normalisation
-# Maps each tool's label → our canonical type (for fair comparison)
-# ---------------------------------------------------------------------------
+def _prompt_sanitizer(mode: str) -> Callable[[], Callable[[str], list[Span]]]:
+    def setup() -> Callable[[str], list[Span]]:
+        from prompt_sanitizer import Mode, Sanitizer
 
-# Presidio → our canonical
-PRESIDIO_MAP: dict[str, str] = {
-    "EMAIL_ADDRESS":   "EMAIL",
-    "PHONE_NUMBER":    "PHONE",
-    "US_SSN":          "SSN",
-    "CREDIT_CARD":     "CREDIT_CARD",
-    "IBAN_CODE":       "IBAN",
-    "IP_ADDRESS":      "IP_ADDRESS",
-    "URL":             "URL",
-    "PERSON":          "PERSON",
-    "ORGANIZATION":    "ORGANIZATION",
-    "LOCATION":        "LOCATION",
-    "CRYPTO":          "CRYPTO_ADDRESS",
-    "DATE_TIME":       "DATE",
+        s = Sanitizer(mode=Mode(mode), on_detect="warn")
+        s.sanitize("warm-up: Ada Lovelace, ada@example.com")  # loads the model in SMART
+
+        def detect(text: str) -> list[Span]:
+            return [(e.start, e.end) for e in s.sanitize(text).entities]
+
+        return detect
+
+    return setup
+
+
+def _presidio() -> Callable[[str], list[Span]]:
+    from presidio_analyzer import AnalyzerEngine
+
+    analyzer = AnalyzerEngine()  # spaCy en_core_web_lg, all default recognizers
+    analyzer.analyze(text="warm-up: Ada Lovelace", language="en")
+
+    def detect(text: str) -> list[Span]:
+        return [(r.start, r.end) for r in analyzer.analyze(text=text, language="en")]
+
+    return detect
+
+
+def _llm_guard() -> Callable[[str], list[Span]]:
+    from llm_guard.input_scanners import Anonymize
+    from llm_guard.util import configure_logger
+    from llm_guard.vault import Vault
+
+    configure_logger(log_level="ERROR", stream=sys.stderr)
+    scanner = Anonymize(Vault())  # default settings: entity types, threshold 0.5, model
+
+    def detect(text: str) -> list[Span]:
+        # The same steps Anonymize.scan() runs to choose what to replace; scan()
+        # itself returns only the rewritten text, not the spans.
+        results = scanner._analyzer.analyze(
+            text=Anonymize.remove_single_quotes(text),  # length-preserving
+            language=scanner._language,
+            entities=scanner._entity_types,
+            allow_list=scanner._allowed_names,
+            score_threshold=scanner._threshold,
+        )
+        results = scanner._remove_conflicts_and_get_text_manipulation_data(results)
+        merged = scanner._merge_entities_with_whitespace_between(text, results)
+        return [(r.start, r.end) for r in merged]
+
+    detect("warm-up: Ada Lovelace")
+    return detect
+
+
+TOOLS: dict[str, tuple[str, Callable[[], Callable[[str], list[Span]]]]] = {
+    "ps-fast": ("prompt-sanitizer FAST", _prompt_sanitizer("fast")),
+    "ps-smart": ("prompt-sanitizer SMART", _prompt_sanitizer("smart")),
+    "presidio": ("Presidio (spaCy lg)", _presidio),
+    "llm-guard": ("LLM Guard Anonymize", _llm_guard),
 }
 
-# LLM Guard → our canonical
-LLMGUARD_MAP: dict[str, str] = {
-    "EMAIL_ADDRESS":   "EMAIL",
-    "EMAIL_ADDRESS_RE":"EMAIL",
-    "PHONE_NUMBER":    "PHONE",
-    "US_SSN":          "SSN",
-    "US_SSN_RE":       "SSN",
-    "CREDIT_CARD":     "CREDIT_CARD",
-    "CREDIT_CARD_RE":  "CREDIT_CARD",
-    "IBAN_CODE":       "IBAN",
-    "IP_ADDRESS":      "IP_ADDRESS",
-    "PERSON":          "PERSON",
-    "ORGANIZATION":    "ORGANIZATION",
-    "LOCATION":        "LOCATION",
-    "CRYPTO":          "CRYPTO_ADDRESS",
-    "URL":             "URL",
-    "UUID":            "OTHER",
+# The JavaScript and Ruby packages run as subprocesses (detect.mjs, detect.rb)
+# on the same documents; their spans are scored here like the others.
+BENCH_DIR = Path(__file__).resolve().parent.parent
+EXTERNAL: dict[str, tuple[str, list[str], bool]] = {
+    # tool: (name, command, offsets are UTF-16)
+    "js-fast": (
+        "prompt-sanitizer FAST (JS)",
+        ["node", str(BENCH_DIR / "javascript" / "detect.mjs"), "fast"],
+        True,
+    ),
+    "js-smart": (
+        "prompt-sanitizer SMART (JS)",
+        ["node", str(BENCH_DIR / "javascript" / "detect.mjs"), "smart"],
+        True,
+    ),
+    "rb-fast": (
+        "prompt-sanitizer FAST (Ruby)",
+        ["bundle", "exec", "ruby", str(BENCH_DIR / "ruby" / "detect.rb"), "fast"],
+        False,
+    ),
+    "rb-smart": (
+        "prompt-sanitizer SMART (Ruby)",
+        ["bundle", "exec", "ruby", str(BENCH_DIR / "ruby" / "detect.rb"), "smart"],
+        False,
+    ),
 }
+NAMES = {k: v[0] for k, v in TOOLS.items()} | {k: v[0] for k, v in EXTERNAL.items()}
 
 
-# ---------------------------------------------------------------------------
-# Scoring helpers
-# ---------------------------------------------------------------------------
+def _utf16_to_cp(text: str) -> list[int]:
+    """Index i of the result is the code-point offset of UTF-16 offset i."""
+    out = []
+    for i, ch in enumerate(text):
+        out.extend([i, i] if ord(ch) > 0xFFFF else [i])
+    out.append(len(text))
+    return out
 
-def _value_match(detected_val: str, expected_val: str) -> bool:
-    """True if detected value contains or is contained by the expected value."""
-    d = detected_val.strip().lower()
-    e = expected_val.strip().lower()
-    return d == e or e in d or d in e
+
+def _run_external(tool: str, samples: list[dict]) -> tuple[list[list[Span]], list[float]]:
+    _, cmd, utf16 = EXTERNAL[tool]
+    env = os.environ | {"BUNDLE_GEMFILE": str(BENCH_DIR / "ruby" / "Gemfile")}
+    with tempfile.TemporaryDirectory() as tmp:
+        src, dst = Path(tmp) / "in.json", Path(tmp) / "out.json"
+        src.write_text(json.dumps([{"id": x["id"], "text": x["text"]} for x in samples]))
+        subprocess.run([*cmd, str(src), str(dst)], check=True, env=env)
+        rows = json.loads(dst.read_text())
+    spans = []
+    for sample, row in zip(samples, rows, strict=True):
+        conv = _utf16_to_cp(sample["text"]) if utf16 else None
+        spans.append([(conv[a], conv[z]) if conv else (a, z) for a, z in row["spans"]])
+    return spans, [row["ms"] for row in rows]
+
+
+# ── Scoring ────────────────────────────────────────────────────────────────
 
 
 @dataclass
-class CategoryStats:
-    tp: int = 0
-    fp: int = 0
-    fn: int = 0
+class Score:
+    gold: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+    masked: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+    predicted: int = 0
+    correct: int = 0
+    docs: int = 0
+    leak_free: int = 0
+    times_ms: list[float] = field(default_factory=list)
+
+    def recall(self, cats: tuple[str, ...] | None = None) -> float:
+        cats = cats or CORE
+        g = sum(self.gold[c] for c in cats)
+        return sum(self.masked[c] for c in cats) / g if g else float("nan")
 
     @property
     def precision(self) -> float:
-        return self.tp / (self.tp + self.fp) if (self.tp + self.fp) > 0 else 0.0
-
-    @property
-    def recall(self) -> float:
-        return self.tp / (self.tp + self.fn) if (self.tp + self.fn) > 0 else 0.0
+        return self.correct / self.predicted if self.predicted else float("nan")
 
     @property
     def f1(self) -> float:
-        p, r = self.precision, self.recall
-        return 2 * p * r / (p + r) if (p + r) > 0 else 0.0
+        p, r = self.precision, self.recall()
+        return 2 * p * r / (p + r) if p + r else 0.0
 
 
-def score(
-    samples: list[dict],
-    detections: list[list[dict]],  # [{"type": canonical_type, "value": str}, ...]
-    categories: list[str] | None = None,
-) -> dict[str, CategoryStats]:
-    """
-    Compare detections against ground truth.
+def _covered(text: str, a: int, z: int, mask: list[bool]) -> bool:
+    return all(mask[i] for i in range(a, z) if text[i].isalnum())
 
-    Returns per-category stats plus "overall" key.
-    """
-    stats: dict[str, CategoryStats] = {}
-    totals = CategoryStats()
 
-    for sample, detected in zip(samples, detections):
-        cat = sample["category"]
-        if categories and cat not in categories:
+def score_doc(sample: dict, spans: list[Span], s: Score) -> None:
+    text = sample["text"]
+    mask = [False] * len(text)
+    for a, z in spans:
+        for i in range(max(0, a), min(len(text), z)):
+            mask[i] = True
+    leak = False
+    for g in sample["gold"]:
+        s.gold[g["category"]] += 1
+        if _covered(text, g["start"], g["end"], mask):
+            s.masked[g["category"]] += 1
+        elif g["category"] in CORE:
+            leak = True
+    for a, z in spans:
+        if z <= a:
             continue
-        if cat not in stats:
-            stats[cat] = CategoryStats()
-
-        expected = sample["entities"]  # list of {type, value}
-
-        # For each expected entity: find a matching detection
-        matched_detected = set()
-        for exp in expected:
-            found = False
-            for i, det in enumerate(detected):
-                if i in matched_detected:
-                    continue
-                # type must match at category level (loose: both EMAIL, both PHONE etc.)
-                if det["type"] == exp["type"] and _value_match(det["value"], exp["value"]):
-                    found = True
-                    matched_detected.add(i)
-                    break
-            if found:
-                stats[cat].tp += 1
-                totals.tp += 1
-            else:
-                stats[cat].fn += 1
-                totals.fn += 1
-
-        # FP: any detection not matched to expected
-        for i, det in enumerate(detected):
-            if i not in matched_detected:
-                # Only count FP for expected categories (ignore unrelated detections)
-                relevant_types = {e["type"] for e in expected}
-                if not expected or det["type"] in relevant_types:
-                    stats.setdefault(det["type"], CategoryStats()).fp += 1
-                    totals.fp += 1
-
-    stats["OVERALL"] = totals
-    return stats
+        s.predicted += 1
+        if any(a < g["end"] and g["start"] < z for g in sample["gold"]):
+            s.correct += 1
+    s.docs += 1
+    s.leak_free += not leak
 
 
-def print_results(tool_name: str, stats: dict[str, CategoryStats]) -> None:
-    print(f"\n{'='*60}")
-    print(f"  {tool_name}")
-    print(f"{'='*60}")
-    print(f"  {'Category':<20} {'Precision':>10} {'Recall':>10} {'F1':>10}  TP  FP  FN")
-    print(f"  {'-'*20} {'-'*10} {'-'*10} {'-'*10}  --  --  --")
-    for cat, s in sorted(stats.items()):
-        print(
-            f"  {cat:<20} {s.precision:>9.1%} {s.recall:>9.1%} {s.f1:>9.1%}"
-            f"  {s.tp:2}  {s.fp:2}  {s.fn:2}"
+def run(tool: str, samples: list[dict]) -> Score:
+    s = Score()
+    if tool in EXTERNAL:
+        all_spans, s.times_ms = _run_external(tool, samples)
+        for sample, spans in zip(samples, all_spans, strict=True):
+            score_doc(sample, spans, s)
+        return s
+    detect = TOOLS[tool][1]()
+    for sample in samples:
+        t = time.perf_counter()
+        spans = detect(sample["text"])
+        s.times_ms.append((time.perf_counter() - t) * 1000)
+        score_doc(sample, spans, s)
+    return s
+
+
+# ── Output ─────────────────────────────────────────────────────────────────
+
+
+def _pct(x: float) -> str:
+    return "—" if math.isnan(x) else f"{x:.1%}"
+
+
+def report(dataset: str, samples: list[dict], scores: dict[str, Score]) -> str:
+    chars = statistics.mean(len(x["text"]) for x in samples)
+    lines = [
+        f"### {dataset} — {len(samples)} documents, {chars:.0f} characters on average",
+        "",
+        "| Tool | Recall | Precision | F1 | Leak-free docs | Median ms/doc |",
+        "| ---- | -----: | --------: | -: | -------------: | ------------: |",
+    ]
+    for tool, s in scores.items():
+        lines.append(
+            f"| {NAMES[tool]} | {_pct(s.recall())} | {_pct(s.precision)} | {_pct(s.f1)} "
+            f"| {_pct(s.leak_free / s.docs)} | {statistics.median(s.times_ms):.1f} |"
         )
+    cats = sorted({c for s in scores.values() for c in s.gold}, key=lambda c: (c not in CORE, c))
+    lines += ["", "Recall by category (gold values in brackets):", ""]
+    lines.append("| Category | " + " | ".join(NAMES[t] for t in scores) + " |")
+    lines.append("| -------- |" + " ---: |" * len(scores))
+    first = next(iter(scores.values()))
+    for c in cats:
+        tag = "" if c in CORE else " *"
+        lines.append(
+            f"| {c}{tag} ({first.gold[c]}) | "
+            + " | ".join(_pct(s.recall((c,))) for s in scores.values())
+            + " |"
+        )
+    lines += ["", "\\* not in the overall recall.", ""]
+    return "\n".join(lines)
 
-
-# ---------------------------------------------------------------------------
-# prompt-sanitizer runner
-# ---------------------------------------------------------------------------
-
-def _run_ps(samples: list[dict], mode_name: str) -> tuple[list[list[dict]], float]:
-    sys.path.insert(0, str(Path(__file__).parent.parent.parent / "packages" / "python"))
-    from prompt_sanitizer import Mode, Sanitizer  # type: ignore
-
-    s = Sanitizer(mode=Mode(mode_name), on_detect="warn")
-    s.sanitize("warm-up")  # exclude one-off setup (and model load in SMART) from timing
-    start = time.perf_counter()
-    results = []
-    for sample in samples:
-        r = s.sanitize(sample["text"])
-        results.append([{"type": e.entity_type.value, "value": e.original} for e in r.entities])
-    elapsed_ms = (time.perf_counter() - start) * 1000
-    return results, elapsed_ms / len(samples)
-
-
-def run_prompt_sanitizer(samples: list[dict]) -> tuple[list[list[dict]], float]:
-    """Run prompt-sanitizer FAST mode. Returns (detections_per_sample, avg_ms)."""
-    return _run_ps(samples, "fast")
-
-
-def run_prompt_sanitizer_smart(samples: list[dict]) -> tuple[list[list[dict]], float]:
-    """Run prompt-sanitizer SMART mode (NER enabled)."""
-    return _run_ps(samples, "smart")
-
-
-# ---------------------------------------------------------------------------
-# Presidio runner
-# ---------------------------------------------------------------------------
-
-def run_presidio(samples: list[dict]) -> tuple[list[list[dict]], float]:
-    """Run Presidio analyzer. Requires: pip install presidio-analyzer presidio-anonymizer"""
-    try:
-        from presidio_analyzer import AnalyzerEngine  # type: ignore
-    except ImportError:
-        print("  [SKIP] presidio-analyzer not installed.")
-        return [[] for _ in samples], 0.0
-
-    print("  Loading Presidio AnalyzerEngine (spaCy)...")
-    analyzer = AnalyzerEngine()
-
-    start = time.perf_counter()
-    results = []
-    for sample in samples:
-        raw = analyzer.analyze(text=sample["text"], language="en")
-        results.append([
-            {
-                "type": PRESIDIO_MAP.get(r.entity_type, r.entity_type),
-                "value": sample["text"][r.start:r.end],
-            }
-            for r in raw
-        ])
-    elapsed_ms = (time.perf_counter() - start) * 1000
-    return results, elapsed_ms / len(samples)
-
-
-# ---------------------------------------------------------------------------
-# LLM Guard runner
-# ---------------------------------------------------------------------------
-
-def run_llmguard(samples: list[dict]) -> tuple[list[list[dict]], float]:
-    """
-    Run LLM Guard Anonymize scanner.
-    Requires: pip install llm-guard
-
-    Note: LLM Guard does not expose individual entity spans/values in its public API.
-    We infer detections by comparing the sanitized output against the original:
-    any expected PII value absent from the output is counted as detected (recall proxy).
-    For precision: any expected value present in the output despite being PII = FP.
-    """
-    try:
-        from llm_guard.vault import Vault           # type: ignore
-        from llm_guard.input_scanners import Anonymize  # type: ignore
-    except ImportError:
-        print("  [SKIP] llm-guard not installed.")
-        return [[] for _ in samples], 0.0
-
-    print("  Loading LLM Guard scanner (DeBERTa download on first run)...")
-    vault = Vault()
-    scanner = Anonymize(vault=vault, use_faker=False)
-
-    start = time.perf_counter()
-    results = []
-    for sample in samples:
-        sanitized, _is_valid, _score = scanner.scan(sample["text"])
-        # Infer detections: check which expected values are absent from the output
-        detected = []
-        for exp in sample["entities"]:
-            if exp["value"].lower() not in sanitized.lower():
-                detected.append({"type": exp["type"], "value": exp["value"]})
-        results.append(detected)
-        # Reset vault between samples to avoid cross-contamination
-        vault._entries.clear() if hasattr(vault, "_entries") else None
-
-    elapsed_ms = (time.perf_counter() - start) * 1000
-    return results, elapsed_ms / len(samples)
-
-
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="PII accuracy benchmark")
-    parser.add_argument("--skip-presidio", action="store_true")
-    parser.add_argument("--skip-llmguard", action="store_true")
-    parser.add_argument("--only", help="comma-separated categories to test")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--datasets", default="corpus,nemotron,gretel")
+    ap.add_argument("--tools", default=",".join(NAMES), help=f"any of {', '.join(NAMES)}")
+    ap.add_argument("--n", type=int, default=500, help="documents sampled from each external dataset")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--json", type=Path, help="also write raw numbers here")
+    args = ap.parse_args()
+    warnings.filterwarnings("ignore")
 
-    samples = load_corpus()
-    filter_cats = args.only.split(",") if args.only else None
-    if filter_cats:
-        samples = [s for s in samples if s["category"] in filter_cats]
-
-    total = len(samples)
-    ner_samples = sum(1 for s in samples if s["category"] in ("person", "multi"))
-    print(f"\nLoaded {total} samples ({ner_samples} require NER for full score)")
-
-    # ── prompt-sanitizer FAST ─────────────────────────────────────────────────
-    print("\n[1/4] Running prompt-sanitizer (FAST mode) ...")
-    ps_fast_detections, ps_fast_ms = run_prompt_sanitizer(samples)
-    ps_fast_stats = score(samples, ps_fast_detections)
-    print_results(f"prompt-sanitizer  FAST  ({ps_fast_ms:.2f} ms/call avg)", ps_fast_stats)
-
-    # ── prompt-sanitizer SMART ────────────────────────────────────────────────
-    print("\n[2/4] Running prompt-sanitizer (SMART mode — NER) ...")
-    ps_smart_detections, ps_smart_ms = run_prompt_sanitizer_smart(samples)
-    ps_smart_stats = score(samples, ps_smart_detections)
-    print_results(f"prompt-sanitizer  SMART ({ps_smart_ms:.2f} ms/call avg)", ps_smart_stats)
-
-    # ── Presidio ──────────────────────────────────────────────────────────────
-    if not args.skip_presidio:
-        print("\n[3/4] Running Presidio ...")
-        pr_detections, pr_ms = run_presidio(samples)
-        pr_stats = score(samples, pr_detections)
-        print_results(f"Presidio (spaCy)        ({pr_ms:.2f} ms/call avg)", pr_stats)
-    else:
-        print("\n[3/4] Presidio — SKIPPED")
-
-    # ── LLM Guard ─────────────────────────────────────────────────────────────
-    if not args.skip_llmguard:
-        print("\n[4/4] Running LLM Guard ...")
-        lg_detections, lg_ms = run_llmguard(samples)
-        lg_stats = score(samples, lg_detections)
-        print_results(f"LLM Guard (DeBERTa)     ({lg_ms:.2f} ms/call avg)", lg_stats)
-    else:
-        print("\n[4/4] LLM Guard — SKIPPED")
-
-    # ── Comparison summary ────────────────────────────────────────────────────
-    print(f"\n{'='*70}")
-    print("  OVERALL SUMMARY")
-    print(f"{'='*70}")
-    print(f"  {'Tool':<40} {'Precision':>10} {'Recall':>10} {'F1':>10}")
-    print(f"  {'-'*40} {'-'*10} {'-'*10} {'-'*10}")
-
-    rows = [
-        (f"prompt-sanitizer FAST  ({ps_fast_ms:.1f}ms/call)", ps_fast_stats.get("OVERALL", CategoryStats())),
-        (f"prompt-sanitizer SMART ({ps_smart_ms:.1f}ms/call)", ps_smart_stats.get("OVERALL", CategoryStats())),
-    ]
-    if not args.skip_presidio and "pr_stats" in dir():
-        rows.append((f"Presidio spaCy         ({pr_ms:.1f}ms/call)", pr_stats.get("OVERALL", CategoryStats())))  # type: ignore[reportPossiblyUnbound]
-    if not args.skip_llmguard and "lg_stats" in dir():
-        rows.append((f"LLM Guard DeBERTa      ({lg_ms:.1f}ms/call)", lg_stats.get("OVERALL", CategoryStats())))  # type: ignore[reportPossiblyUnbound]
-
-    for name, s in rows:
-        print(f"  {name:<40} {s.precision:>9.1%} {s.recall:>9.1%} {s.f1:>9.1%}")
-
-    print()
+    raw: dict[str, dict] = {}
+    for dataset in args.datasets.split(","):
+        loader = LOADERS[dataset]
+        samples = loader() if dataset == "corpus" else loader(n=args.n, seed=args.seed)
+        scores: dict[str, Score] = {}
+        for tool in args.tools.split(","):
+            print(f"[{dataset}] {NAMES[tool]} …", file=sys.stderr, flush=True)
+            try:
+                scores[tool] = run(tool, samples)
+            except (ImportError, OSError, subprocess.CalledProcessError) as err:
+                print(f"  skipped: {err}", file=sys.stderr)
+        print(report(dataset, samples, scores))
+        raw[dataset] = {
+            "source": DATASETS.get(dataset, {"file": "benchmarks/corpus/pii_samples.json"}),
+            "documents": len(samples),
+            "tools": {
+                t: {
+                    "recall": s.recall(),
+                    "precision": s.precision,
+                    "f1": s.f1,
+                    "leak_free": s.leak_free / s.docs,
+                    "median_ms": statistics.median(s.times_ms),
+                    "mean_ms": statistics.mean(s.times_ms),
+                    "gold": dict(s.gold),
+                    "masked": dict(s.masked),
+                }
+                for t, s in scores.items()
+            },
+        }
+    if args.json:
+        args.json.write_text(json.dumps(raw, indent=2))
 
 
 if __name__ == "__main__":

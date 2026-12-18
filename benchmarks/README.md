@@ -1,161 +1,82 @@
 # Benchmarks
 
-Structured accuracy and latency benchmarks comparing **prompt-sanitizer** against:
+Accuracy and speed of **prompt-sanitizer** (FAST and SMART mode, in Python,
+JavaScript and Ruby) against [Presidio](https://github.com/microsoft/presidio)
+and [LLM Guard](https://github.com/protectai/llm-guard)'s Anonymize scanner.
+Latest numbers: [RESULTS.md](RESULTS.md).
 
-| Tool | Runtime | Approach |
-|------|---------|----------|
-| [Presidio](https://github.com/microsoft/presidio) | Python | spaCy NER + regex |
-| [LLM Guard](https://github.com/protectai/llm-guard) | Python | DeBERTa ML models |
-| [OpenRedaction](https://github.com/openredaction/openredaction) | JavaScript | regex only |
+## Datasets
 
----
+| Name | What | Documents used |
+| ---- | ---- | -------------- |
+| `corpus` | [`corpus/pii_samples.json`](corpus/pii_samples.json): short hand-written texts, including secrets in config files and code, tool-call JSON, log lines, and PII-free texts with look-alikes (order numbers, hashes, UUIDs, versions) | all 68 |
+| `nemotron` | [nvidia/Nemotron-PII](https://huggingface.co/datasets/nvidia/Nemotron-PII) test split (CC BY 4.0): synthetic documents from 50+ domains, US and international, with character spans for 55 labels | 500, fixed seed |
+| `gretel` | [gretelai/gretel-pii-masking-en-v1](https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1) test split (Apache-2.0): synthetic business and medical documents; gold values are located in the text | 500, fixed seed |
 
-## Directory layout
+The external datasets are downloaded from the Hugging Face Hub at pinned
+commits (see [`python/bench_data.py`](python/bench_data.py)) and sampled with a
+fixed seed, so every run scores the same documents. They are not stored here.
 
-```
-benchmarks/
-├── corpus/
-│   └── pii_samples.json     ← 47 labeled samples across 9 PII categories
-├── python/
-│   ├── run_accuracy.py      ← accuracy: precision / recall / F1 per category
-│   ├── run_latency.py       ← latency: median / p95 / p99 / rps per mode + text size
-│   └── requirements.txt     ← pip deps for competitor tools
-├── javascript/
-│   ├── run_accuracy.mjs     ← accuracy: same corpus, JS runtime
-│   ├── run_latency.mjs      ← latency: FAST / SMART vs OpenRedaction
-│   └── package.json
-├── ruby/
-│   ├── run_accuracy.rb      ← accuracy: same corpus, Ruby runtime
-│   ├── run_latency.rb       ← latency: FAST / SMART modes
-│   └── Gemfile
-└── RESULTS.md               ← published results (filled after running)
-```
+**What this does not measure.** All three datasets are synthetic, and English.
+The models compared may have seen similar data in training: the Presidio
+model is general-purpose spaCy, but LLM Guard's model was trained on
+ai4privacy data, and OpenAI does not list Privacy Filter's training sets.
 
----
+## Scoring
 
-## Running Python benchmarks
+Labels differ between tools and datasets, and for a sanitizer what matters is
+whether a value leaves the process, not what it is called. So scoring ignores
+labels:
+
+- A gold value is **masked** when every letter and digit in it is inside
+  something the tool would replace. An address with only its house number
+  replaced still leaks, so it is not masked.
+- **Recall** = masked gold values / gold values, over the core categories:
+  person, email, phone, address, ID numbers, financial, secrets, date of birth,
+  URL, network identifiers, username.
+- **Precision** = replaced spans that overlap some gold value / replaced spans.
+  This is a lower bound, because datasets do not label every personal detail.
+- **Leak-free docs** = documents in which every core gold value is masked.
+- Per-category recall is also shown for categories outside the core
+  (organisations, cities and countries, plain dates, demographics).
+
+Dataset labels are grouped into categories by `category()` in
+`python/bench_data.py`.
+
+Each tool runs with its default settings:
+
+- **prompt-sanitizer:** `on_detect="warn"`, so entities are reported.
+- **Presidio:** `AnalyzerEngine()` with spaCy `en_core_web_lg` and all default
+  recognizers.
+- **LLM Guard:** `Anonymize(Vault())`. `scan()` returns only rewritten text, so
+  the adapter runs the same analysis steps as `scan()` and reads the spans it
+  would replace.
+
+## Running
+
+Python 3.12 in a fresh virtualenv:
 
 ```bash
 cd benchmarks/python
-
-# install benchmark-only deps (prompt-sanitizer itself uses its own venv)
 pip install -r requirements.txt
+python -m spacy download en_core_web_lg
 
-# accuracy (all tools)
-python run_accuracy.py
-
-# accuracy (skip tools you haven't installed)
-python run_accuracy.py --skip-presidio
-python run_accuracy.py --skip-llmguard
-
-# latency
-python run_latency.py
+python run_accuracy.py                                   # all datasets and tools
+python run_accuracy.py --datasets corpus --tools ps-fast,ps-smart
+python run_accuracy.py --n 1000 --json results.json      # bigger samples, raw numbers
+python run_latency.py                                    # fixed texts, median / p95
 ```
 
-> **Note:** Presidio's first call takes 1–3 s for spaCy model load. LLM Guard's first
-> call takes 5–30 s for DeBERTa download. These one-time costs are excluded from the
-> latency numbers (warmup iterations are run first).
-
----
-
-## Running JavaScript benchmarks
+The JavaScript and Ruby packages are scored through the same runner (tools
+`js-fast`, `js-smart`, `rb-fast`, `rb-smart`). The runner calls
+[`javascript/detect.mjs`](javascript/detect.mjs) and
+[`ruby/detect.rb`](ruby/detect.rb), which print the spans each package would
+mask. Set them up first:
 
 ```bash
-cd benchmarks/javascript
-npm install          # installs openredaction
-
-# accuracy
-node run_accuracy.mjs
-
-# latency
-node run_latency.mjs
+(cd packages/javascript && npm install && npm run build)   # includes transformers.js
+(cd benchmarks/ruby && bundle install)                     # includes onnxruntime, tokenizers
 ```
 
-> The JS benchmarks import prompt-sanitizer directly from
-> `packages/javascript/dist/` (built) or `packages/javascript/src/` (via tsx).
-> Run `npm run build` in `packages/javascript/` first.
-
----
-
-## Running Ruby benchmarks
-
-```bash
-cd benchmarks/ruby
-bundle install       # installs prompt-sanitizer gem from ../packages/ruby
-
-# accuracy
-ruby run_accuracy.rb
-
-# latency
-ruby run_latency.rb
-```
-
-> The Ruby benchmarks load the gem from `packages/ruby/` via a Gemfile path reference.
-> No gem install is required.
-
----
-
-## Corpus
-
-`corpus/pii_samples.json` — 47 labeled samples:
-
-| Category | Count | Notes |
-|----------|------:|-------|
-| email | 5 | plain, display-name, subdomain |
-| phone | 5 | US local, US intl, UK, French |
-| ssn | 5 | US SSN variants |
-| credit_card | 5 | Visa, Mastercard, Amex, Discover |
-| iban | 3 | GB, DE, FR |
-| ip_address | 4 | IPv4 private, public, IPv6 |
-| url | 3 | http, https, bare domain |
-| api_key | 4 | OpenAI, GitHub, generic, AWS |
-| person | 5 | full names (NER required) |
-| multi | 3 | multiple PII types in one sentence |
-| clean | 5 | no PII — tests false-positive rate |
-
-### Entity schema
-
-```json
-{
-  "id": "email-001",
-  "category": "email",
-  "text": "Contact alice@example.com for details.",
-  "entities": [
-    { "type": "EMAIL", "value": "alice@example.com" }
-  ]
-}
-```
-
----
-
-## Methodology
-
-- **Matching:** value-overlap — a detection is a TP if the detected value contains
-  or is contained by the expected value (case-insensitive). Exact span match is not
-  required since tools tokenise differently.
-- **PERSON / multi category:** regex-only tools (OpenRedaction, prompt-sanitizer FAST)
-  are expected to score 0% recall here. This illustrates the NER gap that
-  `Mode.SMART` fills.
-- **LLM Guard** does not return entity values — TP is inferred from whether the
-  expected value is absent in the sanitized output.
-- **Latency:** median / p95 / p99 over 300–500 warmup-excluded iterations.
-  Competitor first-call load times are excluded.
-
----
-
-## Key expected findings
-
-| Tool | Regex F1 | Person recall | Latency (medium, median) |
-|------|----------|---------------|--------------------------|
-| prompt-sanitizer FAST (Python)  | ~93% | 0%    | < 0.5 ms               |
-| prompt-sanitizer SMART (Python) | ~96% | ~88%  | 3–4 ms (warm)          |
-| prompt-sanitizer FAST (JS)      | ~93% | 0%    | < 0.5 ms               |
-| prompt-sanitizer SMART (JS)     | ~93% | ~88%  | 3–4 ms                 |
-| prompt-sanitizer FAST (Ruby)    | ~93% | 0%    | < 1 ms                 |
-| prompt-sanitizer SMART (Ruby)   | ~93% | ~85%  | ~25–50 ms              |
-| Presidio                        | ~82% | ~80%  | 5–15 ms                |
-| LLM Guard                       | ~82% | ~85%  | 150–500 ms             |
-| OpenRedaction                   | ~78% | 0%    | < 0.5 ms               |
-
-> Actual numbers will vary by environment. Run the benchmarks to get your local results.
-
+Tools that are not installed are skipped. SMART mode downloads the OpenAI
+Privacy Filter model (about 0.9 GB) on first use.

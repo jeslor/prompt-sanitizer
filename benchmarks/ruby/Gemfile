@@ -2,10 +2,8 @@
 
 source "https://rubygems.org"
 
-gem "prompt_sanitizer", path: "../../packages/ruby"
+gem "prompt-sanitizer", path: "../../packages/ruby"
 
-# Optional: NER mode benchmarks
-# gem "informers"
-
-# Benchmark utilities
-gem "benchmark-ips"
+# SMART mode (OpenAI Privacy Filter)
+gem "onnxruntime", ">= 0.11"
+gem "tokenizers", ">= 0.7"

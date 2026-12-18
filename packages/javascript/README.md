@@ -561,7 +561,7 @@ The names are the same in the Python, JavaScript and Ruby packages; the canonica
 
 Secrets are always replaced with placeholders (`[API_KEY_1]`), never with fake values. Fake values are used in FULL mode only; FAST and SMART use `[TYPE_N]` placeholders.
 
-`DATE` is not detected by default: ordinary dates, order numbers and ticket IDs are left alone, because rewriting them changes what the model is reasoning about. Register a pattern if you want it:
+The patterns do not detect `DATE`: ordinary dates, order numbers and ticket IDs are left alone, because rewriting them changes what the model is reasoning about. In SMART and FULL mode the NER model reports dates it reads as personal (appointments, visits, unlabelled dates of birth) as `DATE`. It sometimes also catches dates that are not personal, such as a card expiry or "Q3 2026". To keep every plain date, pass an `entities` list that leaves `DATE` out. Register a pattern if you want every date redacted:
 
 ```ts
 sanitizer.addEntity("DATE", /\b\d{4}-\d{2}-\d{2}\b/);

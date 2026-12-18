@@ -65,13 +65,28 @@ Some changes are breaking. See the changelogs for [Python](packages/python/CHANG
 
 ## Benchmark snapshot
 
-FAST mode on the 47-sample corpus in [`benchmarks/corpus/`](benchmarks/corpus/), measured with `benchmarks/python/run_accuracy.py` (Python 3.14, Apple silicon):
+Recall and precision on 500 documents from each of two public PII datasets,
+[Nemotron-PII](https://huggingface.co/datasets/nvidia/Nemotron-PII) and
+[Gretel PII](https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1).
+A value counts as caught only if all of it is masked. "Leak-free" is the share
+of documents in which nothing personal got through.
 
-| Mode                      | Precision | Recall | F1    | Time per call |
-| ------------------------- | --------- | ------ | ----- | ------------- |
-| **prompt sanitizer FAST** | 100%      | 83%    | 90.5% | 0.05 ms       |
+| Tool                       | Nemotron recall / precision | Gretel recall / precision | Leak-free docs | Short prompt |
+| -------------------------- | --------------------------- | ------------------------- | -------------- | ------------ |
+| **prompt sanitizer SMART** | **88.9% / 99.0%**           | **88.8% / 91.5%**         | **71–72%**     | ~25 ms       |
+| prompt sanitizer FAST      | 29.4% / 99.7%               | 24.0% / 97.8%             | 5–8%           | 0.04 ms      |
+| Presidio (spaCy lg)        | 73.3% / 68.3%               | 69.1% / 84.1%             | 29%            | ~3 ms        |
+| LLM Guard Anonymize        | 48.3% / 80.8%               | 37.8% / 95.9%             | 6–7%           | ~50 ms       |
 
-All but one of the misses are personal names, which need the NER model in SMART or FULL mode; the other is a corpus label (an AWS key labelled `API_KEY`). The corpus is small. A larger benchmark — including SMART mode and comparisons with Presidio, LLM Guard and current open PII models — is being rebuilt; earlier comparison runs are in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) and predate the current detection changes.
+The datasets are mostly names, addresses and record numbers, which FAST
+mode's patterns are not meant to find. On the 11 secrets in the hand-written
+corpus (keys in config files, code and headers), FAST catches 10 and SMART all
+11; Presidio and LLM Guard catch 1 each. Python, JavaScript
+and Ruby gave identical results on every document.
+
+Full tables, per-category recall, the method and its limits are in
+[`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) and
+[`benchmarks/README.md`](benchmarks/README.md).
 
 ---
 
@@ -495,7 +510,7 @@ Secrets (the second block) are always replaced with placeholders, never with fak
 
 **Detected by the local NER model, in SMART and FULL modes:** `PERSON`, `ADDRESS`, `BANK_ACCOUNT`, `SECRET`, plus `EMAIL`, `PHONE`, `URL` and `DATE` that the patterns miss. The model does not tag organisations or locations.
 
-**Not detected by default:** `DATE`. Ordinary dates, order numbers and ticket IDs are left alone, because rewriting them changes what the model is reasoning about. Register a pattern if you do want every date redacted:
+**Dates:** The patterns do not detect `DATE`: ordinary dates, order numbers and ticket IDs are left alone, because rewriting them changes what the model is reasoning about. In SMART and FULL mode the NER model reports dates it reads as personal (appointments, visits, unlabelled dates of birth) as `DATE`. It sometimes also catches dates that are not personal, such as a card expiry or "Q3 2026". To keep every plain date, pass an `entities` list that leaves `DATE` out. Register a pattern if you want every date redacted:
 
 ```python
 sanitizer.add_entity("DATE", r"\b\d{4}-\d{2}-\d{2}\b")         # Python
@@ -537,41 +552,26 @@ This repo includes both correctness tests and reproducible benchmarks.
 
 Each package has its own test suite, and all three run the shared conformance cases in [`spec/conformance.json`](spec/conformance.json). CI runs them on every push and pull request (see the badges above).
 
-### Benchmark assets
+### Benchmarks
 
-- [`benchmarks/corpus/`](benchmarks/corpus/) — 47 labeled PII samples
-- [`benchmarks/python/`](benchmarks/python/) — Python accuracy + latency runners
-- [`benchmarks/javascript/`](benchmarks/javascript/) — JS accuracy + latency runners
-- [`benchmarks/ruby/`](benchmarks/ruby/) — Ruby accuracy + latency runners
-- [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) — earlier results (predate the 1.2 detection changes)
+[`benchmarks/`](benchmarks/) scores every tool with one runner:
+- prompt sanitizer in all three runtimes;
+- Presidio;
+- LLM Guard.
 
-### Benchmark methodology highlights
+It runs them on a hand-written corpus and on fixed samples of two public PII
+datasets, downloaded at pinned commits.
 
-- value-overlap matching instead of brittle exact-span scoring
-- warmup excluded for steady-state latency
-- regex-only tools expected to score `0%` on names without NER
-- competitor tools benchmarked against the same corpus
-
-Run them yourself:
+Scoring ignores labels, and a value is caught only if all of it is masked.
+Precision is a lower bound, because datasets do not label every personal
+detail. Model loading and warm-up are excluded from timings.
 
 ```bash
-# Python benchmarks
 cd benchmarks/python
 pip install -r requirements.txt
-python run_accuracy.py
-python run_latency.py
-
-# JavaScript benchmarks
-cd ../javascript
-npm install
-node run_accuracy.mjs
-node run_latency.mjs
-
-# Ruby benchmarks
-cd ../ruby
-bundle install
-ruby run_accuracy.rb
-ruby run_latency.rb
+python -m spacy download en_core_web_lg
+python run_accuracy.py     # recall, precision, leak-free documents, per category
+python run_latency.py      # median / p95 on short, medium and long texts
 ```
 
 ---
@@ -586,7 +586,7 @@ prompt-sanitizer/
 │   └── ruby/             # Ruby gem (prompt-sanitizer on RubyGems)
 ├── spec/                 # shared entity names, patterns and conformance cases
 ├── scripts/              # generate-patterns.mjs: spec/patterns.json → each runtime
-└── benchmarks/           # accuracy + latency benchmarks vs Presidio, LLM Guard, OpenRedaction
+└── benchmarks/           # accuracy + latency benchmarks vs Presidio and LLM Guard
     ├── corpus/           # 47 labeled PII samples
     ├── python/
     ├── javascript/

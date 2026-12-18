@@ -3,217 +3,394 @@
     "id": "email_001",
     "category": "email",
     "text": "Please email me at john.doe@example.com for the report.",
-    "entities": [{"type": "EMAIL", "value": "john.doe@example.com"}]
+    "entities": [
+      {
+        "type": "EMAIL",
+        "value": "john.doe@example.com"
+      }
+    ]
   },
   {
     "id": "email_002",
     "category": "email",
     "text": "You can reach our support team at help@company.io or sales@company.io.",
     "entities": [
-      {"type": "EMAIL", "value": "help@company.io"},
-      {"type": "EMAIL", "value": "sales@company.io"}
+      {
+        "type": "EMAIL",
+        "value": "help@company.io"
+      },
+      {
+        "type": "EMAIL",
+        "value": "sales@company.io"
+      }
     ]
   },
   {
     "id": "email_003",
     "category": "email",
     "text": "Forward the invoice to billing+2024@acme-corp.com.",
-    "entities": [{"type": "EMAIL", "value": "billing+2024@acme-corp.com"}]
+    "entities": [
+      {
+        "type": "EMAIL",
+        "value": "billing+2024@acme-corp.com"
+      }
+    ]
   },
   {
     "id": "email_004",
     "category": "email",
     "text": "The user profile shows email: alice_smith@uni.edu.",
-    "entities": [{"type": "EMAIL", "value": "alice_smith@uni.edu"}]
+    "entities": [
+      {
+        "type": "EMAIL",
+        "value": "alice_smith@uni.edu"
+      }
+    ]
   },
   {
     "id": "email_005",
     "category": "email",
     "text": "Contact us at info@example.org before the deadline.",
-    "entities": [{"type": "EMAIL", "value": "info@example.org"}]
+    "entities": [
+      {
+        "type": "EMAIL",
+        "value": "info@example.org"
+      }
+    ]
   },
   {
     "id": "phone_001",
     "category": "phone",
     "text": "Call me back at (212) 555-7890 whenever you are free.",
-    "entities": [{"type": "PHONE", "value": "(212) 555-7890"}]
+    "entities": [
+      {
+        "type": "PHONE",
+        "value": "(212) 555-7890"
+      }
+    ]
   },
   {
     "id": "phone_002",
     "category": "phone",
     "text": "The main office number is 415-867-5309 extension 42.",
-    "entities": [{"type": "PHONE", "value": "415-867-5309"}]
+    "entities": [
+      {
+        "type": "PHONE",
+        "value": "415-867-5309"
+      }
+    ]
   },
   {
     "id": "phone_003",
     "category": "phone",
     "text": "International: +44 20 7946 0958 — please include country code.",
-    "entities": [{"type": "PHONE", "value": "+44 20 7946 0958"}]
+    "entities": [
+      {
+        "type": "PHONE",
+        "value": "+44 20 7946 0958"
+      }
+    ]
   },
   {
     "id": "phone_004",
     "category": "phone",
     "text": "Mobile: +1 800 555 1234, available Mon-Fri 9am-5pm.",
-    "entities": [{"type": "PHONE", "value": "+1 800 555 1234"}]
+    "entities": [
+      {
+        "type": "PHONE",
+        "value": "+1 800 555 1234"
+      }
+    ]
   },
   {
     "id": "phone_005",
     "category": "phone",
     "text": "Fax number is 312.444.6789, no cover sheet required.",
-    "entities": [{"type": "PHONE", "value": "312.444.6789"}]
+    "entities": [
+      {
+        "type": "PHONE",
+        "value": "312.444.6789"
+      }
+    ]
   },
   {
     "id": "ssn_001",
     "category": "ssn",
     "text": "Social Security Number: 078-05-1120.",
-    "entities": [{"type": "SSN", "value": "078-05-1120"}]
+    "entities": [
+      {
+        "type": "SSN",
+        "value": "078-05-1120"
+      }
+    ]
   },
   {
     "id": "ssn_002",
     "category": "ssn",
     "text": "Her SSN is 372 14 9263 per the tax filing.",
-    "entities": [{"type": "SSN", "value": "372 14 9263"}]
+    "entities": [
+      {
+        "type": "SSN",
+        "value": "372 14 9263"
+      }
+    ]
   },
   {
     "id": "ssn_003",
     "category": "ssn",
     "text": "On the W-2 form the taxpayer SSN reads 521-73-9401.",
-    "entities": [{"type": "SSN", "value": "521-73-9401"}]
+    "entities": [
+      {
+        "type": "SSN",
+        "value": "521-73-9401"
+      }
+    ]
   },
   {
     "id": "ssn_004",
     "category": "ssn",
     "text": "Please verify SSN 234-56-7890 before processing.",
-    "entities": [{"type": "SSN", "value": "234-56-7890"}]
+    "entities": [
+      {
+        "type": "SSN",
+        "value": "234-56-7890"
+      }
+    ]
   },
   {
     "id": "ssn_005",
     "category": "ssn",
     "text": "The application lists SSN as 301-45-8902.",
-    "entities": [{"type": "SSN", "value": "301-45-8902"}]
+    "entities": [
+      {
+        "type": "SSN",
+        "value": "301-45-8902"
+      }
+    ]
   },
   {
     "id": "credit_card_001",
     "category": "credit_card",
     "text": "Payment was made with Visa 4111 1111 1111 1111.",
-    "entities": [{"type": "CREDIT_CARD", "value": "4111 1111 1111 1111"}]
+    "entities": [
+      {
+        "type": "CREDIT_CARD",
+        "value": "4111 1111 1111 1111"
+      }
+    ]
   },
   {
     "id": "credit_card_002",
     "category": "credit_card",
     "text": "The Mastercard ending in 5500 0000 0000 0004 was declined.",
-    "entities": [{"type": "CREDIT_CARD", "value": "5500 0000 0000 0004"}]
+    "entities": [
+      {
+        "type": "CREDIT_CARD",
+        "value": "5500 0000 0000 0004"
+      }
+    ]
   },
   {
     "id": "credit_card_003",
     "category": "credit_card",
     "text": "Amex card number: 3714-496353-98431 on file.",
-    "entities": [{"type": "CREDIT_CARD", "value": "3714-496353-98431"}]
+    "entities": [
+      {
+        "type": "CREDIT_CARD",
+        "value": "3714-496353-98431"
+      }
+    ]
   },
   {
     "id": "credit_card_004",
     "category": "credit_card",
     "text": "Charge the Discover card 6011000990139424 for the order.",
-    "entities": [{"type": "CREDIT_CARD", "value": "6011000990139424"}]
+    "entities": [
+      {
+        "type": "CREDIT_CARD",
+        "value": "6011000990139424"
+      }
+    ]
   },
   {
     "id": "credit_card_005",
     "category": "credit_card",
     "text": "Stored card: 4532015112830366 expires 12/26.",
-    "entities": [{"type": "CREDIT_CARD", "value": "4532015112830366"}]
+    "entities": [
+      {
+        "type": "CREDIT_CARD",
+        "value": "4532015112830366"
+      }
+    ]
   },
   {
     "id": "iban_001",
     "category": "iban",
     "text": "Bank transfer to GB29 NWBK 6016 1331 9268 19.",
-    "entities": [{"type": "IBAN", "value": "GB29 NWBK 6016 1331 9268 19"}]
+    "entities": [
+      {
+        "type": "IBAN",
+        "value": "GB29 NWBK 6016 1331 9268 19"
+      }
+    ]
   },
   {
     "id": "iban_002",
     "category": "iban",
     "text": "IBAN: DE89 3704 0044 0532 0130 00 for wire payments.",
-    "entities": [{"type": "IBAN", "value": "DE89 3704 0044 0532 0130 00"}]
+    "entities": [
+      {
+        "type": "IBAN",
+        "value": "DE89 3704 0044 0532 0130 00"
+      }
+    ]
   },
   {
     "id": "iban_003",
     "category": "iban",
     "text": "Please use FR76 3000 6000 0112 3456 7890 189 for the refund.",
-    "entities": [{"type": "IBAN", "value": "FR76 3000 6000 0112 3456 7890 189"}]
+    "entities": [
+      {
+        "type": "IBAN",
+        "value": "FR76 3000 6000 0112 3456 7890 189"
+      }
+    ]
   },
   {
     "id": "ip_001",
     "category": "ip_address",
     "text": "The server is running at 192.168.1.105, port 8080.",
-    "entities": [{"type": "IP_ADDRESS", "value": "192.168.1.105"}]
+    "entities": [
+      {
+        "type": "IP_ADDRESS",
+        "value": "192.168.1.105"
+      }
+    ]
   },
   {
     "id": "ip_002",
     "category": "ip_address",
     "text": "Suspicious login from 203.0.113.42 at 03:14 UTC.",
-    "entities": [{"type": "IP_ADDRESS", "value": "203.0.113.42"}]
+    "entities": [
+      {
+        "type": "IP_ADDRESS",
+        "value": "203.0.113.42"
+      }
+    ]
   },
   {
     "id": "ip_003",
     "category": "ip_address",
     "text": "Public IP: 8.8.8.8 — private: 10.0.0.1.",
     "entities": [
-      {"type": "IP_ADDRESS", "value": "8.8.8.8"},
-      {"type": "IP_ADDRESS", "value": "10.0.0.1"}
+      {
+        "type": "IP_ADDRESS",
+        "value": "8.8.8.8"
+      },
+      {
+        "type": "IP_ADDRESS",
+        "value": "10.0.0.1"
+      }
     ]
   },
   {
     "id": "ip_004",
     "category": "ip_address",
     "text": "IPv6 address 2001:0db8:85a3:0000:0000:8a2e:0370:7334 is whitelisted.",
-    "entities": [{"type": "IP_ADDRESS", "value": "2001:0db8:85a3:0000:0000:8a2e:0370:7334"}]
+    "entities": [
+      {
+        "type": "IP_ADDRESS",
+        "value": "2001:0db8:85a3:0000:0000:8a2e:0370:7334"
+      }
+    ]
   },
   {
     "id": "url_001",
     "category": "url",
     "text": "Visit https://internal.company.com/dashboard for the report.",
-    "entities": [{"type": "URL", "value": "https://internal.company.com/dashboard"}]
+    "entities": [
+      {
+        "type": "URL",
+        "value": "https://internal.company.com/dashboard"
+      }
+    ]
   },
   {
     "id": "url_002",
     "category": "url",
     "text": "The staging endpoint http://api.staging.example.com:3000/v2/users is not public.",
-    "entities": [{"type": "URL", "value": "http://api.staging.example.com:3000/v2/users"}]
+    "entities": [
+      {
+        "type": "URL",
+        "value": "http://api.staging.example.com:3000/v2/users"
+      }
+    ]
   },
   {
     "id": "url_003",
     "category": "url",
     "text": "Webhook callback: https://hooks.internal.io/trigger/abc123token",
-    "entities": [{"type": "URL", "value": "https://hooks.internal.io/trigger/abc123token"}]
+    "entities": [
+      {
+        "type": "URL",
+        "value": "https://hooks.internal.io/trigger/abc123token"
+      }
+    ]
   },
   {
     "id": "api_key_001",
     "category": "api_key",
     "text": "Set OPENAI_API_KEY=sk-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRST12 in your environment.",
-    "entities": [{"type": "API_KEY", "value": "sk-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRST12"}]
+    "entities": [
+      {
+        "type": "API_KEY",
+        "value": "sk-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRST12"
+      }
+    ]
   },
   {
     "id": "api_key_002",
     "category": "api_key",
     "text": "GitHub token: ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ012345abcd",
-    "entities": [{"type": "API_KEY", "value": "ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ012345abcd"}]
+    "entities": [
+      {
+        "type": "API_KEY",
+        "value": "ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ012345abcd"
+      }
+    ]
   },
   {
     "id": "api_key_003",
     "category": "api_key",
     "text": "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE in the config.",
-    "entities": [{"type": "API_KEY", "value": "AKIAIOSFODNN7EXAMPLE"}]
+    "entities": [
+      {
+        "type": "AWS_ACCESS_KEY",
+        "value": "AKIAIOSFODNN7EXAMPLE"
+      }
+    ]
   },
   {
     "id": "api_key_004",
     "category": "api_key",
     "text": "Bearer token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
-    "entities": [{"type": "JWT", "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"}]
+    "entities": [
+      {
+        "type": "JWT",
+        "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"
+      }
+    ]
   },
   {
     "id": "person_001",
     "category": "person",
     "text": "The report was reviewed by Dr. Sarah Johnson, our chief compliance officer.",
-    "entities": [{"type": "PERSON", "value": "Sarah Johnson"}],
+    "entities": [
+      {
+        "type": "PERSON",
+        "value": "Sarah Johnson"
+      }
+    ],
     "note": "NER-only — regex tools will miss this"
   },
   {
@@ -221,8 +398,14 @@
     "category": "person",
     "text": "Meeting notes from James Carter and Wei Zhang on the Q2 results.",
     "entities": [
-      {"type": "PERSON", "value": "James Carter"},
-      {"type": "PERSON", "value": "Wei Zhang"}
+      {
+        "type": "PERSON",
+        "value": "James Carter"
+      },
+      {
+        "type": "PERSON",
+        "value": "Wei Zhang"
+      }
     ],
     "note": "NER-only"
   },
@@ -231,8 +414,14 @@
     "category": "person",
     "text": "Please cc: Miguel Santos and Priya Patel on the thread.",
     "entities": [
-      {"type": "PERSON", "value": "Miguel Santos"},
-      {"type": "PERSON", "value": "Priya Patel"}
+      {
+        "type": "PERSON",
+        "value": "Miguel Santos"
+      },
+      {
+        "type": "PERSON",
+        "value": "Priya Patel"
+      }
     ],
     "note": "NER-only"
   },
@@ -240,14 +429,24 @@
     "id": "person_004",
     "category": "person",
     "text": "The policy was signed by CEO Robert Chen in December.",
-    "entities": [{"type": "PERSON", "value": "Robert Chen"}],
+    "entities": [
+      {
+        "type": "PERSON",
+        "value": "Robert Chen"
+      }
+    ],
     "note": "NER-only"
   },
   {
     "id": "person_005",
     "category": "person",
     "text": "Patient Fatima Al-Hassan was admitted on Monday.",
-    "entities": [{"type": "PERSON", "value": "Fatima Al-Hassan"}],
+    "entities": [
+      {
+        "type": "PERSON",
+        "value": "Fatima Al-Hassan"
+      }
+    ],
     "note": "NER-only"
   },
   {
@@ -255,9 +454,18 @@
     "category": "multi",
     "text": "Hi, I'm Alice Walker. My email is alice@example.com and SSN is 234-56-7890.",
     "entities": [
-      {"type": "EMAIL", "value": "alice@example.com"},
-      {"type": "SSN",   "value": "234-56-7890"},
-      {"type": "PERSON","value": "Alice Walker"}
+      {
+        "type": "EMAIL",
+        "value": "alice@example.com"
+      },
+      {
+        "type": "SSN",
+        "value": "234-56-7890"
+      },
+      {
+        "type": "PERSON",
+        "value": "Alice Walker"
+      }
     ]
   },
   {
@@ -265,9 +473,18 @@
     "category": "multi",
     "text": "Card: 4111 1111 1111 1111. Contact: 555-234-5678. Billing: james@corp.com.",
     "entities": [
-      {"type": "CREDIT_CARD", "value": "4111 1111 1111 1111"},
-      {"type": "PHONE",       "value": "555-234-5678"},
-      {"type": "EMAIL",       "value": "james@corp.com"}
+      {
+        "type": "CREDIT_CARD",
+        "value": "4111 1111 1111 1111"
+      },
+      {
+        "type": "PHONE",
+        "value": "555-234-5678"
+      },
+      {
+        "type": "EMAIL",
+        "value": "james@corp.com"
+      }
     ]
   },
   {
@@ -275,9 +492,18 @@
     "category": "multi",
     "text": "Server 10.0.0.55 logged user admin@sys.io with key sk-TestAbcDef1234567890abcdefghijklmnopqrstuv.",
     "entities": [
-      {"type": "IP_ADDRESS", "value": "10.0.0.55"},
-      {"type": "EMAIL",      "value": "admin@sys.io"},
-      {"type": "API_KEY",    "value": "sk-TestAbcDef1234567890abcdefghijklmnopqrstuv"}
+      {
+        "type": "IP_ADDRESS",
+        "value": "10.0.0.55"
+      },
+      {
+        "type": "EMAIL",
+        "value": "admin@sys.io"
+      },
+      {
+        "type": "API_KEY",
+        "value": "sk-TestAbcDef1234567890abcdefghijklmnopqrstuv"
+      }
     ]
   },
   {
@@ -308,6 +534,247 @@
     "id": "clean_005",
     "category": "clean",
     "text": "Version 3.2.1 of the software has been released with performance improvements.",
+    "entities": []
+  },
+  {
+    "id": "secret_001",
+    "category": "secret",
+    "text": "Here is my .env, why does it fail?\nDATABASE_URL=postgres://app:Xk9mP2qL@db.internal:5432/prod\nDEBUG=false",
+    "entities": [
+      {
+        "type": "DB_CONNECTION",
+        "value": "postgres://app:Xk9mP2qL@db.internal:5432/prod"
+      }
+    ]
+  },
+  {
+    "id": "secret_002",
+    "category": "secret",
+    "text": "config = {\"user\": \"svc\", \"password\": \"hunter2-Correct-Horse\", \"retries\": 3}",
+    "entities": [
+      {
+        "type": "PASSWORD",
+        "value": "hunter2-Correct-Horse"
+      }
+    ]
+  },
+  {
+    "id": "secret_003",
+    "category": "secret",
+    "text": "curl -H 'Authorization: Bearer 7f3a9c2e1b8d4f6a0e5c9b2d7a4f1e8c' https://api.example.com/v1/items",
+    "entities": [
+      {
+        "type": "BEARER_TOKEN",
+        "value": "7f3a9c2e1b8d4f6a0e5c9b2d7a4f1e8c"
+      }
+    ]
+  },
+  {
+    "id": "secret_004",
+    "category": "secret",
+    "text": "Can you check this key is valid?\n-----BEGIN RSA PRIVATE KEY-----\nOQyMfXJHNCzYEA8vb3cNZdZw5Y4DUdiujk9urDQvwjG3sIcW6z/BKJa5YiMXdJQo\ndzPCjui6U721a4gkV31T7MKKcKYcdRChzYkhbKFs/8rqSYdHfobbzLlwRvwuGDhO\nUdggxcPvgAU6iK45lt5Q6AGGWzaYZU6/UgCl+gk5uZ16HXsoK/gjQEHzVIfYbGaf\nzL/g5z1+cyCtCnVwAyQedSIQqSR5jvhtQ/J88tBhMDHctdjS7xsyH86tN39iYeVH\n-----END RSA PRIVATE KEY-----",
+    "entities": [
+      {
+        "type": "PRIVATE_KEY",
+        "value": "-----BEGIN RSA PRIVATE KEY-----\nOQyMfXJHNCzYEA8vb3cNZdZw5Y4DUdiujk9urDQvwjG3sIcW6z/BKJa5YiMXdJQo\ndzPCjui6U721a4gkV31T7MKKcKYcdRChzYkhbKFs/8rqSYdHfobbzLlwRvwuGDhO\nUdggxcPvgAU6iK45lt5Q6AGGWzaYZU6/UgCl+gk5uZ16HXsoK/gjQEHzVIfYbGaf\nzL/g5z1+cyCtCnVwAyQedSIQqSR5jvhtQ/J88tBhMDHctdjS7xsyH86tN39iYeVH\n-----END RSA PRIVATE KEY-----"
+      }
+    ]
+  },
+  {
+    "id": "secret_005",
+    "category": "secret",
+    "text": "aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    "entities": [
+      {
+        "type": "AWS_SECRET_KEY",
+        "value": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+      }
+    ]
+  },
+  {
+    "id": "secret_006",
+    "category": "secret",
+    "text": "The admin login is admin / Tr0ub4dor&3 until we rotate it on Friday.",
+    "entities": [
+      {
+        "type": "PASSWORD",
+        "value": "Tr0ub4dor&3"
+      }
+    ]
+  },
+  {
+    "id": "agent_001",
+    "category": "agent",
+    "text": "{\"tool\": \"send_email\", \"arguments\": {\"to\": \"maria.gonzalez@example.net\", \"body\": \"Hi Maria, your SSN 512-44-7781 is on file.\"}}",
+    "entities": [
+      {
+        "type": "EMAIL",
+        "value": "maria.gonzalez@example.net"
+      },
+      {
+        "type": "PERSON",
+        "value": "Maria"
+      },
+      {
+        "type": "SSN",
+        "value": "512-44-7781"
+      }
+    ]
+  },
+  {
+    "id": "agent_002",
+    "category": "agent",
+    "text": "2026-03-14T09:22:11Z INFO login ok user=jdoe82 ip=203.0.113.42 latency_ms=41",
+    "entities": [
+      {
+        "type": "USERNAME",
+        "value": "jdoe82"
+      },
+      {
+        "type": "IP_ADDRESS",
+        "value": "203.0.113.42"
+      }
+    ]
+  },
+  {
+    "id": "agent_003",
+    "category": "agent",
+    "text": "Tool result: {\"customer\": {\"name\": \"Kwame Mensah\", \"phone\": \"+233 24 123 4567\", \"city\": \"Accra\"}}",
+    "entities": [
+      {
+        "type": "PERSON",
+        "value": "Kwame Mensah"
+      },
+      {
+        "type": "PHONE",
+        "value": "+233 24 123 4567"
+      }
+    ]
+  },
+  {
+    "id": "person_ctx_001",
+    "category": "person_context",
+    "text": "Patient Oluwaseun Adebayo-Smith (DOB 1984-07-02) lives at 4417 Maple Grove Lane, Springfield, IL 62704.",
+    "entities": [
+      {
+        "type": "PERSON",
+        "value": "Oluwaseun Adebayo-Smith"
+      },
+      {
+        "type": "DATE_OF_BIRTH",
+        "value": "1984-07-02"
+      },
+      {
+        "type": "ADDRESS",
+        "value": "4417 Maple Grove Lane, Springfield, IL 62704"
+      }
+    ]
+  },
+  {
+    "id": "person_ctx_002",
+    "category": "person_context",
+    "text": "Ship it to Flat 3B, 22 Harbour Road, Edinburgh EH6 6LA, attention of Siobhán Ní Bhriain.",
+    "entities": [
+      {
+        "type": "ADDRESS",
+        "value": "Flat 3B, 22 Harbour Road, Edinburgh EH6 6LA"
+      },
+      {
+        "type": "PERSON",
+        "value": "Siobhán Ní Bhriain"
+      }
+    ]
+  },
+  {
+    "id": "person_ctx_003",
+    "category": "person_context",
+    "text": "Thanks, Priya! I'll loop in Dmitri Volkov from legal before we reply.",
+    "entities": [
+      {
+        "type": "PERSON",
+        "value": "Priya"
+      },
+      {
+        "type": "PERSON",
+        "value": "Dmitri Volkov"
+      }
+    ]
+  },
+  {
+    "id": "person_ctx_004",
+    "category": "person_context",
+    "text": "chen.wei1987 wrote: send the files to my personal address wei.chen@gmail.com instead.",
+    "entities": [
+      {
+        "type": "USERNAME",
+        "value": "chen.wei1987"
+      },
+      {
+        "type": "EMAIL",
+        "value": "wei.chen@gmail.com"
+      }
+    ]
+  },
+  {
+    "id": "financial_001",
+    "category": "financial",
+    "text": "Card on file: 5105 1051 0510 5100, exp 09/28, CVV 123.",
+    "entities": [
+      {
+        "type": "CREDIT_CARD",
+        "value": "5105 1051 0510 5100"
+      },
+      {
+        "type": "CVV",
+        "value": "123"
+      }
+    ]
+  },
+  {
+    "id": "financial_002",
+    "category": "financial",
+    "text": "Please wire it to IBAN DE89 3704 0044 0532 0130 00 by Monday.",
+    "entities": [
+      {
+        "type": "IBAN",
+        "value": "DE89 3704 0044 0532 0130 00"
+      }
+    ]
+  },
+  {
+    "id": "clean_006",
+    "category": "clean",
+    "text": "Order #10293847 shipped on 2026-03-14 for $1,299.00 via ground freight.",
+    "entities": []
+  },
+  {
+    "id": "clean_007",
+    "category": "clean",
+    "text": "Commit 9fceb02d0ae598e95dc970b74767f19372d61af8 fixed the race in the scheduler.",
+    "entities": []
+  },
+  {
+    "id": "clean_008",
+    "category": "clean",
+    "text": "Request 3f2b8c1e-7a4d-4e9b-b5a1-2c6d8e0f4a13 returned HTTP 503 after 30000 ms.",
+    "entities": []
+  },
+  {
+    "id": "clean_009",
+    "category": "clean",
+    "text": "Use Python 3.12.1 and Node 22.11.0; the build takes 4 minutes 12 seconds.",
+    "entities": []
+  },
+  {
+    "id": "clean_010",
+    "category": "clean",
+    "text": "Check port 8080 on localhost, then retry with timeout=30 and retries=5.",
+    "entities": []
+  },
+  {
+    "id": "clean_011",
+    "category": "clean",
+    "text": "The file hash is sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855.",
     "entities": []
   }
 ]
